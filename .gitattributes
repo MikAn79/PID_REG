@@ -1,4 +1,6 @@
 # Сохранить Windows-1251 и CRLF в файле импорта CoDeSys V2.3.
 codesys/PID_REG.exp -text -diff
 codesys/PID_watch.wtc -text -diff
+codesys/PID_REG_Impulse.exp -text -diff
+codesys/PID_Impulse_watch.wtc -text -diff
 *.pro binary

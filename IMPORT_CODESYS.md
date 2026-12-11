@@ -1,5 +1,7 @@
 # Открытие и импорт PID_REG в CoDeSys V2.3
 
+Для импульсного стенда 1.2.0 используйте [его проект, экспорт POU и список наблюдения](impulse/README.md#запуск). Ниже приведены инструкции для базового стенда 1.1.0.
+
 Для стенда используется CoDeSys **2.3.9.41** и таргет ОВЕН **PLC110.30-M v2** версии **3.20** из пакета таргетов PLC1xx [М02]. Пакет можно установить штатной утилитой `InstallTarget.exe`, указав `plc.tnf` для этого исполнения. Название таргета в CoDeSys латиницей — `PLC110.30-M v2`. [Руководство ОВЕН по установке среды и таргетов](https://docs.owen.ru/product/plk110-plk160/doc/rukovodstvo-polzovatela-plk1hh-m_2/rabota-s-codesys/osnovnye-elementy-interfejsa/organizator-obektov)
 
 ## Открыть готовый стенд

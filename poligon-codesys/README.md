@@ -18,7 +18,7 @@
 
 Журнал появляется в `project/build.log`. Для сборки используется сохранённый файл `project/PID_REG_PLC110.pro`. Перед сборкой сохраните изменения в редакторе.
 
-Редактируемая копия находится в `project/PID_REG_PLC110.pro`. CoDeSys видит этот каталог как диск `P:`. Список наблюдения [PID_watch.wtc](../codesys/PID_watch.wtc) можно загрузить через Watch- and Recipe Manager. Для симуляции включите **Online → Simulation Mode**, затем **Login** и **Run**. Оба режима запуска из скрипта используют изолированную сеть.
+Редактируемая копия находится в `project/PID_REG_PLC110.pro`. CoDeSys видит этот каталог как диск `P:`. Для импульсного стенда 1.2.0 в Watch- and Recipe Manager используйте [PID_Impulse_watch.wtc](../codesys/PID_Impulse_watch.wtc), для стенда 1.1.0 — [PID_watch.wtc](../codesys/PID_watch.wtc). Для симуляции включите **Online → Simulation Mode**, затем **Login** и **Run**. Оба режима запуска из скрипта используют изолированную сеть.
 
 Снимок версии 1.1.0 и результаты исходных испытаний находятся в [reports/1.1.0](../reports/1.1.0). Рабочая копия обновляется в полигоне.
 
