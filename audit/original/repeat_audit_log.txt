@@ -1,0 +1,38 @@
+ST subset vs Python: 20000 randomized scans, 11 outputs, max difference = 0
+ST plant vs Python: 2000 randomized scans, match
+Original suite executed via ST subset (float64): 15/17, failed=[12, 13]
+   12 I перед входом в зону = 0.00000 (накапливался); InDeadBand=TRUE всю фазу удержания: True; I заморожен внутри зоны: True; CV постоянно: True; Макс. шаг CV при пересечении границы зоны = 0.00000 %/цикл
+   13 InDeadBand=TRUE и I заморожен внутри зоны: True, True; InDeadBand=FALSE вне зоны: True; I до выхода = 0.000000, после выхода = 0.000000 (накопление возобновилось: False); ErrorPID при Error=-0.06: -0.0400 (= Error + DeadBand)
+[FAIL] DeadBand: retain CV at nonzero bias with active D: CV range 29.403983..30.606358 %, I=30.000000, all inside=True
+[FAIL] DeadBand: retain previous CV on first inside scan, Td=0: CV previous 30.020200, current 30.000200
+[NOTE] DeadBand boundary exit: CV previous 28.733333, current 29.002022 %; delta PV=0.002 MPa; no quantitative bump threshold specified
+[FAIL] Reverse: D sign: PV increases by 0.1 MPa, D=-6.666667% (expected +6.666667)
+[FAIL] Disable I during Auto: I=30.000000, P=1.600000, CV=31.600000
+[FAIL] P-only after manual-to-auto: I=28.400000, P=1.600000, CV=30.000000
+[FAIL] Manual-to-auto exact first scan: Manual CV=30, first automatic CV=31.000000%
+[FAIL] Anti-windup: reachable upper bound under constant error: CV=90.000000, I=0.000000, Saturated=True
+[FAIL] Saturated at exact output bound: CV=100.0, Saturated=False
+[PASS] Limits override hold: CV=20.0, limit=20
+[PASS] Derivative unaffected by SP step: D=0.0
+[PASS] Recovery on same FB after fault: Fault=False, CV=1.6160000000000017
+[NOTE] Reset with OutMin=20: CV=0.0, Status=0; documented zero override outside normal output bounds
+[PASS] Repair original test12 setup: non-saturated entry and freeze: I before=28.400000; I frozen=28.262640; max ramp step=0.023920%
+[PASS] Repair original test13 setup: integration resumes without saturation: I before=30.000000, after=29.462640; CV=28.662640; ErrorPID=-0.040000
+Directed checks: 5/13 pass (see individual results)
+Test2 corrected last violation time (+1 sample): 349.6s; elapsed after disturbance: 199.6s
+Test1 final raw error 0.020000000000071072, InDeadBand=False; final exact flag is distinct from tolerance-based settling
+Original suite executed via ST subset (approximate REAL32): 5/17, failed=[1, 2, 4, 5, 6, 7, 9, 11, 12, 13, 15, 'F']
+   1 Конечная ошибка |SP-PV| = 0.02000 МПа (предел, заданный зоной нечувствительности: <= 0.02 МПа); Перерегулирование = 0.00 % от ступени; Зона не достигнута
+   2 Макс. отклонение PV под возмущением = 0.1213 МПа; Возврат в зону нечувствительности после снятия возмущения: t = не достигнут с; Конечная ошибка = 0.02000 МПа
+   4 Выход из насыщения (CV < 99.5 %) в t = 60.0 с (0.0 с после смены уставки); Минимум PV в переходном процессе = 0.8857 МПа (провал из-за замороженного нулевого интегратора — штатное поведение Anti-Windup без предварительно накопленной интегральной части); Минимум I = -0.4541 (отрицательного разворачивания нет); Повторный вход в зону нечувствительности: t = не достигнут с; Конечная ошибка = 0.02000 МПа
+   5 Скачок CV при уходе в ручной режим = 0.00e+00 %; Скачок CV при возврате в автоматический режим = 3.26e-04 % (равен шагу интегрирования 3.27e-04 % — безударность); CV постоянно в ручном режиме и Status=1 (ручной): True; Конечная ошибка |SP-PV| = 0.02000 МПа (<= DeadBand)
+   6 Во время Reset: CV=0, I=0, Status=0 (остановлен): True; I в первом такте после сброса = 0.0814 (накопление начинается с нуля); Конечная ошибка |SP-PV| = 0.02000 МПа
+   7 При Enable=FALSE: CV=0, I=0, Status=0: True; I в первом такте после включения = 0.2565 (состояние инициализировано с нуля); Конечная ошибка |SP-PV| = 0.02000 МПа
+   9 Reverse=TRUE:  конечная ошибка = 0.02000 МПа (регулирование верное, CV -> 10 %); Reverse=FALSE: конечная ошибка = 0.50001 МПа (положительная обратная связь, CV уходит в 0 %)
+   11 max |D| за весь прогон = 0.0 (дифференциал отключён); Конечная ошибка |SP-PV| = 0.02000 МПа
+   12 I перед входом в зону = 0.00000 (накапливался); InDeadBand=TRUE всю фазу удержания: True; I заморожен внутри зоны: True; CV постоянно: True; Макс. шаг CV при пересечении границы зоны = 0.00000 %/цикл
+   13 InDeadBand=TRUE и I заморожен внутри зоны: True, True; InDeadBand=FALSE вне зоны: True; I до выхода = 0.000000, после выхода = 0.000000 (накопление возобновилось: False); ErrorPID при Error=-0.06: -0.0400 (= Error + DeadBand)
+   15 При Error = 0:        ErrorPID = 0.000000, InDeadBand = False; При Error = +0.0001:  ErrorPID = +0.000100, InDeadBand = False, P = 0.0020; При Error = -0.0001:  ErrorPID = -0.000100, InDeadBand = False
+   F Цикл 1: P=0.000000, I=0.018000, D=-3.555555, CV=0.000000; Цикл 2: P=0.000000, I=0.018000, D=-3.555555, CV=0.000000; Цикл 3 (зона): InDeadBand=True, ErrorPID=0.0, I=0.018000 (заморожен)
+REAL32 test1 final PV=1.4799954891, |error|=0.0200045109, InDeadBand=False
+REAL32 arithmetic is approximate, CPU/compiler-specific; original suite's 1e-12 comparison tolerance is unsuitable for most REAL calculations.

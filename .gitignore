@@ -1,0 +1,21 @@
+# Локальный полигон с IDE, таргетами и профилем Wine
+/poligon-codesys/*
+!/poligon-codesys/README.md
+!/poligon-codesys/tests/
+/poligon-codesys/tests/reports/
+
+# Окружения и кэш Python
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+
+# Временные файлы CoDeSys
+*Temp/
+*.cit
+*.ci
+*.bak
+*.[Ss][Dd][Bb]
+*.[Ss][Yy][Mm]
+DEFAULT.DFR

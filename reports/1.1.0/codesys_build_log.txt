@@ -1,0 +1,37 @@
+>>Dialog: PRINTPROGRESS (Type: 'OK', Return: 'Ok')
+>>Dialog: PRINTPROGRESS (Type: 'OK', Return: 'Ok')
+Declarations of the global constants
+Declarations of the global library constants
+Declarations of the global constants
+Declarations of the global library constants
+Interface of POU 'FB_PID'
+Interface of POU 'FB_PROCESSMODEL'
+Interface of POU 'PLC_PRG'
+Declarations of the global variables
+Data allocation
+Check task configuration
+Implementation of POU 'FB_PID'
+Initialisation code for POU 'FB_PID'
+Implementation of POU 'FB_ProcessModel'
+Initialisation code for POU 'FB_ProcessModel'
+Implementation of POU 'PLC_PRG'
+Implementation of the task configuration
+Check of the parameter configuration
+Hardware-Configuration
+POU indices:50 (0%)
+Size of used data: 320 of 131072 bytes (0.24%)
+Size of used retain data: 0 of 16384 bytes (0.00%)
+0 Error(s), 0 Warning(s).
+Exporting 'FB_PID' into file 'C:\VERIFY\REOPENED.EXP'
+Exporting 'FB_ProcessModel' into file 'C:\VERIFY\REOPENED.EXP'
+Exporting 'PLC_PRG' into file 'C:\VERIFY\REOPENED.EXP'
+Exporting 'Global_Variables' into file 'C:\VERIFY\REOPENED.EXP'
+Exporting 'Variable_Configuration' into file 'C:\VERIFY\REOPENED.EXP'
+Exporting 'Alarm configuration' into file 'C:\VERIFY\REOPENED.EXP'
+Exporting 'Library Manager' into file 'C:\VERIFY\REOPENED.EXP'
+Exporting 'Parameter Manager' into file 'C:\VERIFY\REOPENED.EXP'
+Exporting 'PLC Configuration' into file 'C:\VERIFY\REOPENED.EXP'
+Exporting 'Task configuration' into file 'C:\VERIFY\REOPENED.EXP'
+Exporting 'Workspace' into file 'C:\VERIFY\REOPENED.EXP'
+Export finished
+C:\Verify\verify.cmd: 0 Error(s), 0 Warning(s).
