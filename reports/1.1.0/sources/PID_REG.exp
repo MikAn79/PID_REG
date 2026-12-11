@@ -1,0 +1,407 @@
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
+FUNCTION_BLOCK FB_PID
+
+(* ------------------- Входные параметры ------------------- *)
+VAR_INPUT
+    Enable    : BOOL;  (* Разрешение работы: FALSE - блок остановлен, CV = 0 *)
+    AutoMode  : BOOL;  (* Режим: TRUE - автоматический, FALSE - ручной *)
+    Reset     : BOOL;  (* Сброс по уровню: пока Reset = TRUE, выходы обнулены *)
+    SP        : REAL;  (* Уставка регулирования *)
+    PV        : REAL;  (* Измеренное значение (вход датчика) *)
+    Kp        : REAL;  (* Коэффициент усиления, должен быть >= 0 *)
+    Ti        : REAL;  (* Время интегрирования, с; Ti = 0 - интеграл отключен *)
+    Td        : REAL;  (* Время дифференцирования, с; Td = 0 - дифференциал отключен *)
+    Tf        : REAL;  (* Постоянная времени фильтра D, с *)
+    CycleTime : REAL;  (* Период вызова блока Ts, с; должен быть > 0 *)
+    DeadBand  : REAL;  (* Полуширина зоны нечувствительности в ед. PV; 0 - отключена *)
+    OutMin    : REAL;  (* Нижний предел выхода CV *)
+    OutMax    : REAL;  (* Верхний предел выхода CV; должно быть OutMax >= OutMin *)
+    ManualOut : REAL;  (* Выход в ручном режиме (ограничивается пределами) *)
+    Reverse   : BOOL;  (* FALSE - прямое, TRUE - обратное направление регулирования *)
+END_VAR
+
+(* ------------------- Выходные параметры ------------------- *)
+VAR_OUTPUT
+    CV         : REAL;  (* Управляющее воздействие. При останове, сбросе или Fault = 0 *)
+    Error      : REAL;  (* Фактическая ошибка с учетом направления регулирования *)
+    ErrorPID   : REAL;  (* Ошибка, скорректированная зоной нечувствительности *)
+    P          : REAL;  (* Пропорциональная составляющая *)
+    I          : REAL;  (* Интегральная составляющая (текущее значение интегратора) *)
+    D          : REAL;  (* Дифференциальная составляющая (фильтрованная) *)
+    InDeadBand : BOOL;  (* TRUE - в автомате ошибка внутри включённой зоны *)
+    Saturated  : BOOL;  (* TRUE - рабочий выход равен одному из текущих пределов *)
+    Fault      : BOOL;  (* TRUE - обнаружена ошибка входных параметров *)
+    Status     : UINT;  (* Код состояния регулятора (таблица - в README.md) *)
+END_VAR
+
+(* ------------------- Внутренние переменные ------------------- *)
+VAR
+    FirstCycle : BOOL := TRUE; (* Инициализация истории PV при первом вызове *)
+    Istate     : REAL;         (* Накопитель интегратора *)
+    Iround     : REAL;         (* Поправка округления при суммировании шагов I *)
+    Dstate     : REAL;         (* Состояние D-фильтра в прямом направлении *)
+    Dprev      : REAL;         (* Предыдущий D со знаком текущего направления *)
+    PVprev     : REAL;         (* Предыдущее измерение PV *)
+    PrevAuto   : BOOL;         (* Предыдущий рабочий такт был автоматическим *)
+    PrevValid  : BOOL;         (* Снимок предыдущего рабочего CV действителен *)
+    PrevInBand : BOOL;         (* Предыдущий рабочий такт был внутри зоны *)
+    Dtime      : REAL;         (* Tf + CycleTime *)
+    PD         : REAL;         (* Сумма P и D *)
+    BaseCV     : REAL;         (* Неограниченный выход без нового шага I *)
+    Istep      : REAL;         (* Шаг I с поправкой округления *)
+    NextI      : REAL;         (* Сумма I после очередного шага *)
+    Track      : BOOL;         (* Первый такт из ручного в авто при Ti > 0 *)
+    Hold       : BOOL;         (* Удержание предыдущего CV в зоне *)
+END_VAR
+(* @END_DECLARATION := '0' *)
+(* =====================================================================
+   FB_PID - универсальный ПИД-регулятор для АСУ ТП
+   Стандарт: IEC 61131-3, язык: Structured Text (ST)
+   Среда: CoDeSys V2.3 (целевая платформа - ОВЕН ПЛК110)
+
+   МАТЕМАТИЧЕСКАЯ МОДЕЛЬ (дискретная, период вызова Ts = CycleTime):
+
+   Ошибка (прямое действие, Reverse = FALSE):   e(k) = SP - PV(k)
+   Обратное действие (Reverse = TRUE):          e(k) = PV(k) - SP
+
+   DeadBand > 0: при |e| <= DeadBand ошибка для ПИД равна 0,
+   интегрирование приостановлено, CV предыдущего такта удерживается
+   с учётом текущих пределов. Снаружи ошибка равна e - sign(e)*DeadBand.
+
+   P = Kp * ErrorPID; шаг I = Kp * (CycleTime / Ti) * ErrorPID.
+   Anti-Windup ограничивает шаг I доступным запасом до границы по
+   направлению интегрирования. При Ti = 0 накопитель I обнуляется.
+
+   D-фильтр ведётся по PV в прямом направлении:
+     a = Tf / (Tf + CycleTime)
+     Dstate = a * Dstate + Kp * Td / (Tf + CycleTime) * (PVprev - PV)
+   При Reverse = TRUE знак всего Dstate меняется на противоположный.
+   В ручном режиме и в зоне нечувствительности фильтр продолжает работу.
+
+   При переходе в авто с Ti > 0 первый CV равен последнему ручному CV
+   в текущих пределах. I подстраивается под текущие P и D, шаг I пропущен.
+   При выходе из DeadBand с Ti > 0 отсчёт идёт от удержанного CV:
+   действуют новые P, изменение D за один такт и штатный шаг I.
+
+   ВНИМАНИЕ: предназначено для моделирования и стендового тестирования,
+   не для непосредственного внедрения на действующем оборудовании.
+   ===================================================================== *)
+
+(* ---------- 1. Проверка параметров и приоритетные режимы ---------- *)
+Fault := (Kp < 0.0) OR (Ti < 0.0) OR (Td < 0.0) OR (Tf < 0.0)
+      OR (DeadBand < 0.0) OR (CycleTime <= 0.0) OR (OutMin > OutMax);
+
+IF FirstCycle THEN
+    FirstCycle := FALSE;
+    PVprev := PV;
+END_IF;
+
+IF (NOT Enable) OR Fault OR Reset THEN
+    Status := 0;
+    IF Enable AND Fault THEN
+        Status := 16;
+    END_IF;
+    CV         := 0.0;
+    Error      := 0.0;
+    ErrorPID   := 0.0;
+    P          := 0.0;
+    I          := 0.0;
+    D          := 0.0;
+    InDeadBand := FALSE;
+    Saturated  := FALSE;
+    Istate     := 0.0;
+    Iround     := 0.0;
+    Dstate     := 0.0;
+    PVprev     := PV;
+    PrevValid  := FALSE;
+    PrevAuto   := FALSE;
+    PrevInBand := FALSE;
+    RETURN;
+END_IF;
+
+(* ---------- 2. Ошибка и D-фильтр (общие для ручного и авто) ---------- *)
+Error := SP - PV;
+Dprev := Dstate;
+IF Td > 0.0 THEN
+    Dtime := Tf + CycleTime;
+    Dstate := (Tf / Dtime) * Dstate + (Kp * Td / Dtime) * (PVprev - PV);
+ELSE
+    Dstate := 0.0;
+END_IF;
+PVprev := PV;
+D := Dstate;
+IF Reverse THEN
+    Error := -Error;
+    D := -D;
+    Dprev := -Dprev;
+END_IF;
+
+(* ---------- 3. Режимы работы ---------- *)
+Track := AutoMode AND PrevValid AND (NOT PrevAuto) AND (Ti > 0.0);
+IF NOT AutoMode THEN
+    P := 0.0;
+    D := 0.0;
+    ErrorPID := 0.0;
+    InDeadBand := FALSE;
+    Istate := 0.0;
+    Iround := 0.0;
+    CV := ManualOut;
+ELSE
+    InDeadBand := (DeadBand > 0.0) AND (ABS(Error) <= DeadBand);
+    IF InDeadBand THEN
+        ErrorPID := 0.0;
+    ELSIF Error > 0.0 THEN
+        ErrorPID := Error - DeadBand;
+    ELSE
+        ErrorPID := Error + DeadBand;
+    END_IF;
+    P := Kp * ErrorPID;
+    PD := P + D;
+
+    Hold := InDeadBand AND PrevValid AND PrevAuto;
+    IF Ti = 0.0 THEN
+        Istate := 0.0;
+        Iround := 0.0;
+    END_IF;
+
+    IF (NOT Track) AND (NOT Hold) THEN
+        IF Ti > 0.0 THEN
+            IF PrevInBand THEN
+                (* Компенсируем D предыдущего такта, чтобы в CV попало
+                   изменение D за один такт и новая реакция на ошибку. *)
+                Istate := CV - Dprev;
+                Iround := 0.0;
+            END_IF;
+
+            (* Компенсация округления сохраняет малые шаги I в REAL. *)
+            BaseCV := PD + Istate;
+            Istep := Kp * (CycleTime / Ti) * ErrorPID - Iround;
+            IF ((Istep > 0.0) AND (BaseCV >= OutMax))
+               OR ((Istep < 0.0) AND (BaseCV <= OutMin)) THEN
+                Iround := 0.0;
+                CV := BaseCV;
+            ELSIF (Istep > 0.0) AND (Istep >= OutMax - BaseCV) THEN
+                Istate := OutMax - PD;
+                Iround := 0.0;
+                CV := OutMax;
+            ELSIF (Istep < 0.0) AND (Istep <= OutMin - BaseCV) THEN
+                Istate := OutMin - PD;
+                Iround := 0.0;
+                CV := OutMin;
+            ELSE
+                NextI := Istate + Istep;
+                Iround := (NextI - Istate) - Istep;
+                Istate := NextI;
+                CV := PD + Istate;
+            END_IF;
+        ELSE
+            CV := PD;
+        END_IF;
+    END_IF;
+END_IF;
+
+(* ---------- 4. Текущие пределы, трекинг и диагностика ---------- *)
+IF CV > OutMax THEN
+    CV := OutMax;
+ELSIF CV < OutMin THEN
+    CV := OutMin;
+END_IF;
+IF Track THEN
+    Istate := CV - PD;
+    Iround := 0.0;
+END_IF;
+
+I := Istate;
+Saturated := (CV = OutMin) OR (CV = OutMax);
+IF NOT AutoMode THEN
+    Status := 1;
+ELSIF Saturated THEN
+    Status := 4;
+ELSIF InDeadBand THEN
+    Status := 3;
+ELSE
+    Status := 2;
+END_IF;
+
+PrevAuto := AutoMode;
+PrevValid := TRUE;
+PrevInBand := InDeadBand;
+
+END_FUNCTION_BLOCK
+
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
+FUNCTION_BLOCK FB_ProcessModel
+
+VAR_INPUT
+    Enable  : BOOL;  (* Разрешение работы модели; FALSE - выход обнулен, модель сброшена *)
+    CV      : REAL;  (* Управляющее воздействие от регулятора *)
+    Disturb : REAL;  (* Внешнее возмущение, прибавляется к выходу (ед. выхода) *)
+    Gain    : REAL;  (* Статическое усиление объекта K *)
+    Ttau    : REAL;  (* Постоянная времени объекта, с; должно быть > 0 *)
+    Ts      : REAL;  (* Шаг интегрирования = период вызова, с; должно быть > 0 *)
+    Y0      : REAL;  (* Начальное значение выходной координаты *)
+END_VAR
+
+VAR_OUTPUT
+    Y : REAL;        (* Выход модели (имитация измеренного значения PV) *)
+END_VAR
+
+VAR
+    FirstCycle : BOOL := TRUE; (* Флаг первого цикла *)
+    Yint       : REAL;         (* Значение Y предыдущего цикла *)
+    Yround     : REAL;         (* Поправка округления малых приращений Y *)
+    Ystep      : REAL;         (* Приращение Y с поправкой округления *)
+END_VAR
+(* @END_DECLARATION := '0' *)
+(* =====================================================================
+   FB_ProcessModel - математическая модель технологического объекта
+   первого порядка (аперодическое звено с усилением)
+
+   Назначение: стендовое моделирование и отладка регулятора FB_PID
+   в CoDeSys V2.3 без реального оборудования.
+
+   МАТЕМАТИЧЕСКАЯ МОДЕЛЬ (непрерывная):
+     Ttau * dY/dt + Y = Gain * CV + Disturb
+   Дискретизация (неявный метод Эйлера, период Ts):
+     Y(k) = Y(k-1) + (Ts / (Ttau + Ts)) * (Gain * CV + Disturb - Y(k-1))
+
+   Где:
+     Gain    - статическое усиление объекта (ед. выхода на ед. входа);
+     Ttau    - постоянная времени объекта, с;
+     Disturb - аддитивное внешнее возмущение в единицах выхода (имитируется
+               скачком, например, отключение нагрева или изменение расхода);
+     Y0      - начальное значение выходной координаты.
+   ===================================================================== *)
+
+(* ---------- Проверка параметров и режим остановки ---------- *)
+IF (NOT Enable) OR (Ttau <= 0.0) OR (Ts <= 0.0) THEN
+    Y          := 0.0;
+    Yint       := 0.0;
+    Yround     := 0.0;
+    FirstCycle := TRUE;    (* При повторном включении модель инициализируется из Y0 *)
+    RETURN;
+END_IF;
+
+(* ---------- Инициализация при первом запуске ---------- *)
+IF FirstCycle THEN
+    FirstCycle := FALSE;
+    Yint       := Y0;
+END_IF;
+
+(* ---------- Дискретное уравнение объекта первого порядка ---------- *)
+Ystep := (Ts / (Ttau + Ts)) * (Gain * CV + Disturb - Yint) - Yround;
+Y := Yint + Ystep;
+Yround := (Y - Yint) - Ystep;
+Yint := Y;
+
+END_FUNCTION_BLOCK
+
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
+PROGRAM PLC_PRG
+
+VAR
+    (* Экземпляры функциональных блоков *)
+    pid : FB_PID;          (* Регулятор *)
+    obj : FB_ProcessModel; (* Модель объекта *)
+
+    (* ------- Параметры настройки регулятора (пример из задания) ------- *)
+    SP        : REAL := 1.5;    (* Уставка давления, МПа *)
+    Kp        : REAL := 20.0;   (* Коэффициент усиления, %/МПа *)
+    Ti        : REAL := 10.0;   (* Время интегрирования, с *)
+    Td        : REAL := 1.0;    (* Время дифференцирования, с *)
+    Tf        : REAL := 0.2;    (* Постоянная времени фильтра D, с *)
+    DeadBand  : REAL := 0.02;   (* Зона нечувствительности, МПа *)
+    OutMin    : REAL := 0.0;    (* Нижний предел выхода, % *)
+    OutMax    : REAL := 100.0;  (* Верхний предел выхода, % *)
+    CycleTime : REAL := 0.1;    (* Период вызова, с (задача 100 мс) *)
+
+    (* ------- Параметры модели объекта первого порядка ------- *)
+    mGain : REAL := 0.05;   (* Усиление объекта, МПа/% (100 % -> 5 МПа) *)
+    mTtau : REAL := 5.0;    (* Постоянная времени объекта, с *)
+    mY0   : REAL := 1.2;    (* Начальное давление, МПа *)
+
+    (* ------- Флаги и команды (для визуализации / панели Ops) ------- *)
+    Enable    : BOOL := TRUE;   (* Разрешение работы регулятора *)
+    AutoMode  : BOOL := TRUE;   (* TRUE - автомат, FALSE - ручной режим *)
+    Reset     : BOOL := FALSE;  (* Сброс регулятора (кнопка на панели) *)
+    Reverse   : BOOL := FALSE;  (* Направление регулирования *)
+    ManualOut : REAL := 30.0;   (* Задание выхода в ручном режиме, % *)
+    Disturb   : REAL := 0.0;    (* Внешнее возмущение, МПа (кнопка "имитация") *)
+
+    (* ------- Переменные для визуализации ------- *)
+    PV : REAL;                 (* Давление (выход модели) *)
+    CVout : REAL;              (* Выход регулятора для мнемосхемы *)
+END_VAR
+(* @END_DECLARATION := '0' *)
+(* =====================================================================
+   PLC_PRG - пример использования FB_PID для регулирования давления
+
+   Сценарий (из задания):
+     Уставка давления:               SP  = 1,5 МПа
+     Начальное давление:             PV0 = 1,2 МПа
+     Kp = 20; Ti = 10 с; Td = 1 с; Tf = 0,2 с
+     DeadBand = 0,02 МПа  (зона нечувствительности 1,48...1,52 МПа)
+     Период вызова: 0,1 с (100 мс)
+     Пределы выхода: 0...100 %
+
+   ВАЖНО:
+   1. Вызов FB_PID и модели объекта должен выполняться циклически
+      с периодом 100 мс (настроить соответствующую задачу CoDeSys,
+      например "Циклическая задача" с интервалом 100 мс).
+      Значение CycleTime должно точно соответствовать реальному
+      периоду вызова задачи!
+   2. Стенд замкнут на FB_ProcessModel. CVout предназначен для наблюдения.
+   3. Коэффициенты Kp, Ti, Td приведены только для демонстрации
+      и моделирования, не для реальной настройки.
+   ===================================================================== *)
+
+(* =====================================================================
+   ТЕЛО ПРОГРАММЫ
+   Порядок вызова: сначала модель (использует CV регулятора за
+   предыдущий цикл), затем регулятор (использует текущее PV).
+   ===================================================================== *)
+
+(* 1. Модель технологического объекта *)
+obj(
+    Enable  := TRUE,
+    CV      := pid.CV,       (* Управление с предыдущего такта *)
+    Disturb := Disturb,
+    Gain    := mGain,
+    Ttau    := mTtau,
+    Ts      := CycleTime,
+    Y0      := mY0
+);
+PV := obj.Y;
+
+(* 2. Регулятор давления *)
+pid(
+    Enable    := Enable,
+    AutoMode  := AutoMode,
+    Reset     := Reset,
+    SP        := SP,
+    PV        := PV,
+    Kp        := Kp,
+    Ti        := Ti,
+    Td        := Td,
+    Tf        := Tf,
+    CycleTime := CycleTime,
+    DeadBand  := DeadBand,
+    OutMin    := OutMin,
+    OutMax    := OutMax,
+    ManualOut := ManualOut,
+    Reverse   := Reverse
+);
+
+(* 3. Копии выходов для Visualization / HMI *)
+CVout := pid.CV;
+
+END_PROGRAM

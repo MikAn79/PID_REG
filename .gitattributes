@@ -4,3 +4,5 @@ codesys/PID_watch.wtc -text -diff
 codesys/PID_REG_Impulse.exp -text -diff
 codesys/PID_Impulse_watch.wtc -text -diff
 *.pro binary
+reports/**/*.exp -text -diff
+reports/**/*.wtc -text -diff

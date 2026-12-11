@@ -1,0 +1,16 @@
+PLC_PRG.AutoMode
+PLC_PRG.Enable
+PLC_PRG.Reset
+PLC_PRG.ManualOut
+PLC_PRG.SP
+PLC_PRG.PV
+PLC_PRG.CVout
+PLC_PRG.Position
+PLC_PRG.More
+PLC_PRG.Less
+PLC_PRG.PulseTicks
+PLC_PRG.PauseTicks
+PLC_PRG.PositionTol
+PLC_PRG.pid.InDeadBand
+PLC_PRG.pid.Fault
+PLC_PRG.drive.ParamFault
