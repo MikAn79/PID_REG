@@ -14,7 +14,6 @@ body {
 header,
 .row,
 .tools,
-nav,
 .legend,
 label {
   display: flex;
@@ -201,33 +200,81 @@ strong.on {
   color: white;
   background: var(--green);
 }
-#panel {
-  padding: 0;
-  overflow: hidden;
+#panel h3 {
+  padding-top: 13px;
+  margin-top: 14px;
+  border-top: 1px solid #e0e8ef;
 }
-nav {
-  gap: 0;
-  background: #f7f9fb;
-  border-bottom: 1px solid #dde5ed;
-}
-nav button {
-  border: 0;
-  background: transparent;
-  font-size: 13px;
-  padding: 15px 9px;
-  border-radius: 0;
-  flex: auto;
-}
-nav button.active {
-  box-shadow: inset 0 -3px var(--blue);
-  color: var(--blue);
-  background: white;
-}
-article {
-  padding: 21px;
-}
-article h2 {
+#panel h2 {
   margin-bottom: 16px;
+}
+.fields {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px 12px;
+  margin-top: 10px;
+}
+.fields label {
+  display: block;
+  font-size: 13px;
+  margin: 0;
+}
+.fields input {
+  width: 100%;
+  margin-top: 4px;
+  padding: 7px 10px;
+}
+#trialBox {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  flex-wrap: wrap;
+  background: #eff5ff;
+  border-radius: 9px;
+  padding: 14px;
+  margin-bottom: 16px;
+}
+#trialBox div {
+  flex: 1 1 235px;
+}
+#trialBox p,
+#panel p {
+  font-size: 13px;
+  margin-top: 5px;
+}
+#trial {
+  color: var(--blue);
+  border-color: #b4cbf4;
+}
+#trialResult {
+  background: #e1f6ef;
+  color: #085947;
+  padding: 12px;
+  border-radius: 8px;
+  margin-bottom: 16px;
+  line-height: 1.6;
+}
+#actions {
+  margin-top: 18px;
+  padding-block: 6px;
+}
+details + details {
+  border-top: 1px solid #e0e8ef;
+}
+summary {
+  font-weight: 600;
+  cursor: pointer;
+  padding: 15px 0;
+}
+details[open] {
+  padding-bottom: 16px;
+}
+details p:first-of-type {
+  margin-top: 0;
+}
+#actions button + div + p {
+  margin-top: 10px;
 }
 label {
   margin: 9px 0;
@@ -242,7 +289,7 @@ label select {
   width: 100%;
   margin-top: 12px;
 }
-article .tools button {
+#panel .tools button {
   flex: auto;
   padding: 7px;
   color: var(--blue);
@@ -307,6 +354,12 @@ th:first-child {
   display: none !important;
 }
 @media (max-width: 960px) {
+  #panel {
+    grid-row: 1;
+  }
+  .fields {
+    grid-template-columns: repeat(auto-fit, minmax(135px, 1fr));
+  }
   #layout {
     grid-template-columns: 1fr;
   }
@@ -331,7 +384,7 @@ th:first-child {
   }
   #metrics div,
   section,
-  article {
+  #panel {
     padding: 13px;
   }
   header b {
@@ -341,9 +394,7 @@ th:first-child {
     order: 3;
     width: 100%;
   }
-  nav button {
-    padding: 14px 5px;
-  }
+
   h1 {
     font-size: 23px;
   }

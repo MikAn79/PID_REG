@@ -71,13 +71,35 @@ function click(id, fn) {
     }
   };
 }
-function tab(index) {
-  document
-    .querySelectorAll("article")
-    .forEach((a, i) => (a.hidden = i !== index));
-  document
-    .querySelectorAll("nav button")
-    .forEach((b, i) => b.classList.toggle("active", i === index));
+function trialHint() {
+  const step = Number($("disturb").value) || -1.2;
+  $("trialHint").textContent =
+    "Новый сеанс. Возмущение " +
+    fmt(step, 4) +
+    " мм/с" +
+    (Number($("disturb").value) ? "" : " (при нуле подставится −1,2)") +
+    ". График за 600 с появится сразу, затем расчёт остановится.";
+}
+function trialSummary(rows, step) {
+  let peak = 0,
+    starts = 0,
+    moving = false;
+  for (const row of rows) {
+    peak = Math.max(peak, Math.abs(row.sp - row.pv));
+    if (!moving && (row.up || row.down)) starts++;
+    moving = row.up || row.down;
+  }
+  $("trialResult").textContent =
+    "Проба завершена · 600 с · " +
+    fmt(step, 4) +
+    " мм/с · Пик ошибки " +
+    fmt(peak) +
+    " мм · Пусков " +
+    starts +
+    " · Итоговый уровень " +
+    fmt(rows.at(-1).pv) +
+    " мм";
+  $("trialResult").hidden = false;
 }
 function plot(id, rows, keys, min, max) {
   const canvas = $(id),
@@ -188,6 +210,7 @@ function pause() {
 }
 function reset() {
   pause();
+  $("trialResult").hidden = true;
   fresh = true;
   records = [];
   $("analysis").replaceChildren();
@@ -224,6 +247,7 @@ async function run() {
     pause();
     return;
   }
+  $("trialResult").hidden = true;
   running = true;
   $("start").textContent = "Ⅱ Пауза";
   const now = ++epoch;
@@ -260,7 +284,8 @@ function showProfiles() {
       clearTune();
       previous = null;
       $("rollback").hidden = true;
-      tab(0);
+      trialHint();
+      $("calResult").replaceChildren();
       notify("Загружен профиль " + name);
     };
     $("saved").append(b);
@@ -309,17 +334,10 @@ async function init() {
   profiles = data.profiles;
   sid = data.sid;
   const groups = {
-    control: ["sp", "disturb"],
-    process: ["level", "delay", "tau"],
-    driveFields: [
-      "opening",
-      "openTime",
-      "closeTime",
-      "backlash",
-      "coast",
-      "pulse",
-    ],
-    pid: ["kp", "ti", "dead"],
+    control: ["sp"],
+    pid: ["kp", "ti", "dead", "pulse"],
+    process: ["disturb", "level", "delay", "tau"],
+    driveFields: ["opening", "backlash", "openTime", "closeTime", "coast"],
   };
   for (const [group, keys] of Object.entries(groups))
     for (const k of keys) {
@@ -339,10 +357,8 @@ async function init() {
     }
   fill(defaults);
   showProfiles();
-  document
-    .querySelectorAll("nav button")
-    .forEach((b, i) => (b.onclick = () => tab(i)));
-  tab(0);
+  trialHint();
+  $("disturb").oninput = trialHint;
   for (const k of Object.keys(channels)) {
     const b = document.createElement("button");
     b.id = k;
@@ -387,10 +403,25 @@ async function init() {
     $("calResult").replaceChildren();
   });
   click("trial", async () => {
+    const c = config();
+    for (const id of Object.keys(defaults)) {
+      if (!$(id).reportValidity()) return;
+    }
+    if (c.manual !== null && !$("manual").reportValidity()) return;
     reset();
-    if (!+$("disturb").value) $("disturb").value = -1.2;
+    const trialEpoch = epoch;
+    const step = c.disturb || -1.2;
+    $("disturb").value = step;
     $("window").value = "600";
-    await sample(6000);
+    $("trial").disabled = true;
+    $("trial").textContent = "Расчёт…";
+    try {
+      await sample(6000);
+      if (epoch === trialEpoch) trialSummary(records, step);
+    } finally {
+      $("trial").disabled = false;
+      $("trial").textContent = "Рассчитать 10 минут";
+    }
   });
   click("calibrate", async () => {
     const measured = await api("calibrate", { config: config() });
@@ -490,7 +521,8 @@ async function init() {
     $("connection").close();
     clearTune();
     reset();
-    $("panel").hidden = source !== "model";
+    for (const id of ["panel", "trialBox", "actions"])
+      $(id).hidden = source !== "model";
     $("layout").style.gridTemplateColumns =
       source === "model" ? "" : "minmax(0,1fr)";
     $("speed").hidden = ["tcp", "rtu"].includes(source);

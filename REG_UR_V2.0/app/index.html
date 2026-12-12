@@ -29,6 +29,14 @@
     <div id="layout">
       <div>
         <section>
+          <div id="trialBox">
+            <div>
+              <b>Быстрая проба</b>
+              <p id="trialHint"></p>
+            </div>
+            <button id="trial">Рассчитать 10 минут</button>
+          </div>
+          <div id="trialResult" role="status" hidden></div>
           <div class="row">
             <h2>Динамика уровня</h2>
             <select id="window" aria-label="Интервал">
@@ -58,6 +66,72 @@
             ><a hidden id="log" download>Скачать CSV ↓</a>
           </div>
         </section>
+        <section id="actions">
+          <details open>
+            <summary>Подбор ПИ</summary>
+            <p>
+              Одинаковая проба на 600 с для каждой пары Kp и Ti. Сравнение с
+              текущей настройкой модели.
+            </p>
+            <button class="primary full" id="tune">
+              Подобрать коэффициенты
+            </button>
+            <button class="full" id="cancel" hidden>Отменить подбор</button>
+            <div id="comparison"></div>
+            <button id="apply" hidden class="primary full">
+              Применить к модели
+            </button>
+            <button id="rollback" hidden class="full">
+              Вернуть предыдущие
+            </button>
+            <button id="report" hidden class="full">Сохранить отчёт</button>
+          </details>
+          <details>
+            <summary>Калибровка привода</summary>
+            <button id="calibrate" class="primary full">
+              Измерить ход на модели
+            </button>
+            <div id="calResult"></div>
+            <p>
+              Проба проходит на отдельной виртуальной задвижке с датчиком
+              положения. Для оценки отклика на объекте подайте расход воды на
+              FeedFlow.
+            </p>
+          </details>
+          <details>
+            <summary>Профили оборудования</summary>
+            <label
+              >Объект<select id="vessel">
+                <option>ДЕ</option>
+                <option>ДКВР</option>
+                <option>Деаэратор</option>
+                <option>Другой</option>
+              </select></label
+            >
+            <label
+              >Привод<select id="drive">
+                <option>МЭО-63</option>
+                <option>TW3000</option>
+                <option>Другой</option>
+              </select></label
+            >
+            <p>
+              Название оборудования служит меткой. Параметры задаются для
+              каждого экземпляра.
+            </p>
+            <input
+              placeholder="Например, ДЕ-25 № 2"
+              id="name"
+              class="full"
+              maxlength="80"
+            />
+            <button id="save" class="primary full">
+              Сохранить профиль на ПК
+            </button>
+            <h3>Мои профили</h3>
+            <div id="saved"></div>
+          </details>
+        </section>
         <section id="extras">
           <h2>Диагностические сигналы</h2>
           <div id="channels"></div>
@@ -69,113 +143,41 @@
         </section>
       </div>
       <section id="panel">
-        <nav>
-          <button>Режим</button><button>Привод</button><button>Подбор ПИ</button
-          ><button>Профили</button>
-        </nav>
-        <article>
-          <h2>Управление моделью</h2>
-          <label
-            >Режим<select id="mode">
-              <option>Автомат</option>
-              <option>Ручной</option>
-              <option>Отключён</option>
-            </select></label
-          >
-          <label id="hand" hidden
-            >Открытие, %<input
-              id="manual"
-              type="number"
-              min="0"
-              max="100"
-              value="40"
-          /></label>
-          <div id="control"></div>
-          <div class="tools">
-            <button data-sp="-50">−50 мм</button
-            ><button data-sp="0">0 мм</button
-            ><button data-sp="50">+50 мм</button>
-          </div>
-          <h3>Модель объекта</h3>
-          <label
-            >Задвижка<select id="drain">
-              <option value="0">Приток</option>
-              <option value="1">Слив</option>
-            </select></label
-          >
-          <div id="process"></div>
-          <button id="trial" class="primary full">Проба на 600 с</button>
-          <p>
-            Проба запускает новый сеанс. При нулевом возмущении используется
-            ступень −1,2 мм/с.
-          </p>
-        </article>
-        <article hidden>
-          <h2>Параметры привода</h2>
-          <div id="driveFields"></div>
-          <p>
-            Начальное открытие, уровень и задержка применяются при новом запуске
-            после сброса.
-          </p>
-          <button id="calibrate" class="primary full">
-            Измерить ход на модели
-          </button>
-          <div id="calResult"></div>
-          <p>
-            Проба проходит на отдельной виртуальной задвижке с датчиком
-            положения. Для оценки отклика на объекте подайте расход воды на
-            FeedFlow.
-          </p>
-        </article>
-        <article hidden>
-          <h2>Автонастройка ПИ</h2>
-          <div id="pid"></div>
-          <p>
-            Одинаковая проба на 600 с для каждой пары Kp и Ti. Сравнение с
-            текущей настройкой модели.
-          </p>
-          <button class="primary full" id="tune">Подобрать коэффициенты</button>
-          <button class="full" id="cancel" hidden>Отменить подбор</button>
-          <div id="comparison"></div>
-          <button id="apply" hidden class="primary full">
-            Применить к модели
-          </button>
-          <button id="rollback" hidden class="full">Вернуть предыдущие</button>
-          <button id="report" hidden class="full">Сохранить отчёт</button>
-        </article>
-        <article hidden>
-          <h2>Профиль объекта</h2>
-          <label
-            >Объект<select id="vessel">
-              <option>ДЕ</option>
-              <option>ДКВР</option>
-              <option>Деаэратор</option>
-              <option>Другой</option>
-            </select></label
-          >
-          <label
-            >Привод<select id="drive">
-              <option>МЭО-63</option>
-              <option>TW3000</option>
-              <option>Другой</option>
-            </select></label
-          >
-          <p>
-            Название оборудования служит меткой. Параметры задаются для каждого
-            экземпляра.
-          </p>
-          <input
-            placeholder="Например, ДЕ-25 № 2"
-            id="name"
-            class="full"
-            maxlength="80"
-          />
-          <button id="save" class="primary full">
-            Сохранить профиль на ПК
-          </button>
-          <h3>Мои профили</h3>
-          <div id="saved"></div>
-        </article>
+        <h2>Настройки регулятора</h2>
+        <label
+          >Режим<select id="mode">
+            <option>Автомат</option>
+            <option>Ручной</option>
+            <option>Отключён</option>
+          </select></label
+        >
+        <label id="hand" hidden
+          >Открытие, %<input
+            id="manual"
+            type="number"
+            min="0"
+            max="100"
+            value="40"
+        /></label>
+        <div id="control"></div>
+        <div class="tools">
+          <button data-sp="-50">−50 мм</button><button data-sp="0">0 мм</button
+          ><button data-sp="50">+50 мм</button>
+        </div>
+        <div id="pid" class="fields"></div>
+        <h3>Модель объекта</h3>
+        <label
+          >Задвижка<select id="drain">
+            <option value="0">Приток</option>
+            <option value="1">Слив</option>
+          </select></label
+        >
+        <div id="process" class="fields"></div>
+        <h3>Привод</h3>
+        <div id="driveFields" class="fields"></div>
+        <p>
+          Начальные значения применяются при новом расчёте или после сброса.
+        </p>
       </section>
     </div>
   </main>
