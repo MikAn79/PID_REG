@@ -7,6 +7,8 @@
 | FBD · графические связи | [REG_UR_FBD.pro](projects/REG_UR_FBD.pro) | [REG_UR_FBD.exp](codesys/REG_UR_FBD.exp) |
 | ST · текстовая программа | [REG_UR_ST.pro](projects/REG_UR_ST.pro) | [REG_UR_ST.exp](codesys/REG_UR_ST.exp) |
 
+[Руководство по настройке FB_ValveReg в Word](docs/Руководство_FB_ValveReg.docx) — схемы, все контакты и стартовые профили уровня и давления.
+
 [Порядок запуска](GUIDE.md) · [Назначение всех входов и выходов FB_ValveReg](BLOCK.md) · [Журнал проверок](verification/REPORT.md) · [Исходники ST](src/)
 
 ## Первая проба
