@@ -2,7 +2,7 @@
 set -euo pipefail
 
 project_root=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")" && pwd -P)
-poligon=$(realpath -- "${REG_UR_POLIGON:-$project_root/../PID_REG/poligon-codesys}")
+poligon=$(realpath -- "${REG_UR_POLIGON:-$project_root/../poligon-codesys}")
 case "${1:-FBD}" in
     ST|FBD) variant="${1:-FBD}" ;;
     *) printf 'Использование: %s [ST|FBD]\n' "$0" >&2; exit 2 ;;

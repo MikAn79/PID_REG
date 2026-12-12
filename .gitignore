@@ -19,3 +19,6 @@ __pycache__/
 *.[Ss][Dd][Bb]
 *.[Ss][Yy][Mm]
 DEFAULT.DFR
+
+# Файлы блокировки открытых документов LibreOffice
+.~lock.*#

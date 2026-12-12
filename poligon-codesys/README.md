@@ -20,7 +20,7 @@
 
 Редактируемая копия находится в `project/PID_REG_PLC110.pro`. CoDeSys видит этот каталог как диск `P:`. Для импульсного стенда 1.2.0 в Watch- and Recipe Manager используйте [PID_Impulse_watch.wtc](../codesys/PID_Impulse_watch.wtc), для стенда 1.1.0 — [PID_watch.wtc](../codesys/PID_watch.wtc). Для симуляции включите **Online → Simulation Mode**, затем **Login** и **Run**. Оба режима запуска из скрипта используют изолированную сеть.
 
-По умолчанию открывается импульсный стенд со связями на ST. Для другого стенда или редактируемой схемы FBD откройте нужный `.pro` через **File → Open**. [Четыре готовых проекта](../reports/README.md)
+По умолчанию открывается импульсный стенд со связями на ST. Для другого стенда или редактируемой схемы FBD откройте нужный `.pro` через **File → Open**. [Четыре стенда и готовые проекты](../README.md#выберите-стенд)
 
 Если под Wine вместо русских комментариев видны нечитаемые символы, запустите `LC_ALL=ru_RU.UTF-8 ./poligon-codesys/codesys.sh` при установленной русской локали.
 
@@ -40,3 +40,5 @@
 uv venv --python /usr/bin/python3 poligon-codesys/tests/.venv
 uv pip install --link-mode copy --python poligon-codesys/tests/.venv/bin/python -r poligon-codesys/tests/requirements.txt
 ```
+
+Регулятор уровня можно открыть тем же профилем Wine из корня PID_REG командой `./REG_UR/codesys.sh FBD` или `./REG_UR/codesys.sh ST`.
