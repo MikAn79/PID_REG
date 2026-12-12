@@ -1,0 +1,218 @@
+<!doctype html>
+<html lang="ru">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width, initial-scale=1"
+  />
+  <title>REG_UR · Наладка уровня</title>
+  <link rel="stylesheet" href="style.css" />
+  <header>
+    <b><i>∿</i> REG_UR <small>2.0</small></b>
+    <div id="status">Локальный стенд</div>
+    <button id="connect">Источник данных</button>
+  </header>
+  <main>
+    <div class="row">
+      <h1>Регулятор уровня</h1>
+      <div class="tools">
+        <select id="speed" aria-label="Скорость">
+          <option value="1">×1</option>
+          <option selected value="10">×10</option>
+          <option value="50">×50</option>
+          <option value="200">×200</option></select
+        ><button id="start" class="primary">▶ Пуск</button
+        ><button id="reset">Сброс</button>
+      </div>
+    </div>
+    <div id="notice" role="status"></div>
+    <div id="metrics"></div>
+    <div id="layout">
+      <div>
+        <section>
+          <div class="row">
+            <h2>Динамика уровня</h2>
+            <select id="window" aria-label="Интервал">
+              <option value="60">1 мин</option>
+              <option selected value="300">5 мин</option>
+              <option value="600">10 мин</option>
+              <option value="1800">30 мин</option>
+            </select>
+          </div>
+          <div class="legend">
+            <span>Уровень</span><span>Уставка</span
+            ><span>Зона ±<em id="band">5</em> мм</span>
+          </div>
+          <canvas id="top"></canvas>
+          <div class="row">
+            <h2>Задвижка</h2>
+            <div>
+              <strong id="up">↑ UP</strong> <strong id="down">↓ Down</strong>
+            </div>
+          </div>
+          <div class="legend">
+            <span>Положение</span><span>Задание CV</span>
+          </div>
+          <canvas id="bottom"></canvas>
+          <div class="row">
+            <small id="time">0,0 с</small
+            ><a hidden id="log" download>Скачать CSV ↓</a>
+          </div>
+        </section>
+        <section id="extras">
+          <h2>Диагностические сигналы</h2>
+          <div id="channels"></div>
+          <p id="hint"></p>
+          <button class="full" id="analyse">
+            Проанализировать интервал графика
+          </button>
+          <div id="analysis"></div>
+        </section>
+      </div>
+      <section id="panel">
+        <nav>
+          <button>Режим</button><button>Привод</button><button>Подбор ПИ</button
+          ><button>Профили</button>
+        </nav>
+        <article>
+          <h2>Управление моделью</h2>
+          <label
+            >Режим<select id="mode">
+              <option>Автомат</option>
+              <option>Ручной</option>
+              <option>Отключён</option>
+            </select></label
+          >
+          <label id="hand" hidden
+            >Открытие, %<input
+              id="manual"
+              type="number"
+              min="0"
+              max="100"
+              value="40"
+          /></label>
+          <div id="control"></div>
+          <div class="tools">
+            <button data-sp="-50">−50 мм</button
+            ><button data-sp="0">0 мм</button
+            ><button data-sp="50">+50 мм</button>
+          </div>
+          <h3>Модель объекта</h3>
+          <label
+            >Задвижка<select id="drain">
+              <option value="0">Приток</option>
+              <option value="1">Слив</option>
+            </select></label
+          >
+          <div id="process"></div>
+          <button id="trial" class="primary full">Проба на 600 с</button>
+          <p>
+            Проба запускает новый сеанс. При нулевом возмущении используется
+            ступень −1,2 мм/с.
+          </p>
+        </article>
+        <article hidden>
+          <h2>Параметры привода</h2>
+          <div id="driveFields"></div>
+          <p>
+            Начальное открытие, уровень и задержка применяются при новом запуске
+            после сброса.
+          </p>
+          <button id="calibrate" class="primary full">
+            Измерить ход на модели
+          </button>
+          <div id="calResult"></div>
+          <p>
+            Проба проходит на отдельной виртуальной задвижке с датчиком
+            положения. Для оценки отклика на объекте подайте расход воды на
+            FeedFlow.
+          </p>
+        </article>
+        <article hidden>
+          <h2>Автонастройка ПИ</h2>
+          <div id="pid"></div>
+          <p>
+            Одинаковая проба на 600 с для каждой пары Kp и Ti. Сравнение с
+            текущей настройкой модели.
+          </p>
+          <button class="primary full" id="tune">Подобрать коэффициенты</button>
+          <button class="full" id="cancel" hidden>Отменить подбор</button>
+          <div id="comparison"></div>
+          <button id="apply" hidden class="primary full">
+            Применить к модели
+          </button>
+          <button id="rollback" hidden class="full">Вернуть предыдущие</button>
+          <button id="report" hidden class="full">Сохранить отчёт</button>
+        </article>
+        <article hidden>
+          <h2>Профиль объекта</h2>
+          <label
+            >Объект<select id="vessel">
+              <option>ДЕ</option>
+              <option>ДКВР</option>
+              <option>Деаэратор</option>
+              <option>Другой</option>
+            </select></label
+          >
+          <label
+            >Привод<select id="drive">
+              <option>МЭО-63</option>
+              <option>TW3000</option>
+              <option>Другой</option>
+            </select></label
+          >
+          <p>
+            Название оборудования служит меткой. Параметры задаются для каждого
+            экземпляра.
+          </p>
+          <input
+            placeholder="Например, ДЕ-25 № 2"
+            id="name"
+            class="full"
+            maxlength="80"
+          />
+          <button id="save" class="primary full">
+            Сохранить профиль на ПК
+          </button>
+          <h3>Мои профили</h3>
+          <div id="saved"></div>
+        </article>
+      </section>
+    </div>
+  </main>
+  <dialog id="connection">
+    <h2>Источник данных</h2>
+    <label
+      >Канал<select id="source">
+        <option value="model">Виртуальный стенд</option>
+        <option value="csv">Запись CSV</option>
+        <option value="tcp">Modbus TCP</option>
+        <option value="rtu">Modbus RTU</option>
+      </select></label
+    >
+    <div id="csv"><input type="file" id="file" accept=".csv" /></div>
+    <div id="tcp">
+      <label>Адрес<input id="host" placeholder="IP контроллера" /></label
+      ><label>Порт<input id="port" value="502" /></label>
+    </div>
+    <div id="rtu">
+      <label>Порт<input id="device" placeholder="COM3" /></label
+      ><label>Бод<input id="baud" value="9600" /></label>
+    </div>
+    <div id="bus">
+      <label>Устройство<input id="unit" value="1" /></label
+      ><label>Начальный регистр<input id="address" value="0" /></label>
+      <p>
+        Только чтение по карте из LINK.md. Для прямого USB CoDeSys используйте
+        экспорт CSV. RTU требует настроенного канала Modbus.
+      </p>
+    </div>
+    <div class="tools">
+      <button id="change" class="primary">Выбрать источник</button
+      ><button id="closeDialog">Отмена</button>
+    </div>
+  </dialog>
+  <script>
+    const token = "__TOKEN__";
+  </script>
+  <script src="ui.js"></script>
+</html>

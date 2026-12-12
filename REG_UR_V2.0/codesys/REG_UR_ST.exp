@@ -1,0 +1,1307 @@
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
+FUNCTION_BLOCK FB_AutoTune
+VAR_INPUT
+    TuneEnable : BOOL;
+    TuneStart : BOOL;
+    TuneStop : BOOL;
+    TuneReset : BOOL;
+    Healthy : BOOL;
+    Armed : BOOL;
+    AutoMode : BOOL;
+    SP : REAL;
+    PV : REAL;
+    Kp : REAL;
+    Ti : REAL;
+    Td : REAL;
+    DeadBand : REAL;
+    Reverse : BOOL;
+    Saturated : BOOL;
+END_VAR
+VAR_OUTPUT
+    EffectiveTi : REAL;
+    Stage : INT; (* 0 ожидание, 1 база, 2 проба, 3 удержание, 4 откат *)
+    BaseCost : REAL;
+    WindowCost : REAL;
+    TrialTi : REAL;
+END_VAR
+VAR
+    LastStart : BOOL;
+    Edge : BOOL;
+    Ready : BOOL;
+    SavedSP : REAL;
+    SavedTi : REAL;
+    SavedKp : REAL;
+    SavedBand : REAL;
+    SavedReverse : BOOL;
+    Ticks : INT;
+    Excess : REAL;
+    Total : REAL;
+    Crossings : INT;
+    Side : INT;
+    LastSide : INT;
+    Blocked : BOOL;
+    HasResponse : BOOL;
+    LastPV : REAL;
+END_VAR
+(* @END_DECLARATION := '0' *)
+
+(* Стенд 100 мс. Штатный Ti всегда имеет приоритет при отмене. *)
+EffectiveTi := Ti;
+Edge := TuneStart AND NOT LastStart;
+LastStart := TuneStart;
+Ready := TuneEnable AND NOT TuneStop AND Healthy AND Armed AND AutoMode
+         AND (Kp > 0.0) AND (Ti >= 1.0) AND (Ti <= 3600.0) AND (Td = 0.0)
+         AND (DeadBand >= 0.0);
+IF TuneReset THEN
+    Stage := 0;
+    BaseCost := 0.0;
+    WindowCost := 0.0;
+    TrialTi := 0.0;
+    Ticks := 0;
+    Total := 0.0;
+    Crossings := 0;
+    LastSide := 0;
+    Blocked := FALSE;
+    HasResponse := FALSE;
+    RETURN;
+END_IF;
+IF NOT Ready THEN
+    Stage := 0;
+    RETURN;
+END_IF;
+
+IF Edge AND ((Stage = 0) OR (Stage = 4)) THEN
+    SavedSP := SP;
+    SavedTi := Ti;
+    SavedKp := Kp;
+    SavedBand := DeadBand;
+    SavedReverse := Reverse;
+    TrialTi := Ti;
+    Stage := 1;
+    BaseCost := 0.0;
+    WindowCost := 0.0;
+    Ticks := 0;
+    Total := 0.0;
+    Crossings := 0;
+    LastSide := 0;
+    Blocked := FALSE;
+    HasResponse := FALSE;
+    LastPV := PV;
+END_IF;
+IF (Stage < 1) OR (Stage > 3) THEN
+    RETURN;
+END_IF;
+IF (SavedSP <> SP) OR (SavedTi <> Ti) OR (SavedKp <> Kp)
+   OR (SavedBand <> DeadBand) OR (SavedReverse <> Reverse) THEN
+    Stage := 4;
+    RETURN;
+END_IF;
+
+(* Оцениваем средний выход за полосу. Смена стороны учитывается за пределами зоны. *)
+Excess := MAX(0.0, ABS(SP - PV) - DeadBand);
+IF Excess > 0.0 THEN
+    Side := 1;
+    IF PV > SP THEN
+        Side := -1;
+    END_IF;
+    IF (LastSide <> 0) AND (LastSide <> Side) THEN
+        Crossings := Crossings + 1;
+    END_IF;
+    LastSide := Side;
+END_IF;
+HasResponse := HasResponse OR (ABS(PV - LastPV) > 0.1);
+Blocked := Blocked OR Saturated;
+Total := Total + Excess;
+Ticks := Ticks + 1;
+
+(* Окно 120 с. Один пробный шаг, затем только контроль и откат. *)
+IF Ticks >= 1200 THEN
+    WindowCost := Total / 1200.0;
+    IF Stage = 1 THEN
+        IF NOT Blocked AND HasResponse AND (WindowCost > 0.5) THEN
+            BaseCost := WindowCost;
+            IF Crossings >= 2 THEN
+                TrialTi := MIN(3600.0, Ti * 1.1);
+            ELSE
+                TrialTi := MAX(1.0, Ti * 0.9);
+            END_IF;
+            IF TrialTi <> Ti THEN
+                Stage := 2;
+            END_IF;
+        END_IF;
+    ELSIF Blocked OR (WindowCost >= BaseCost * 0.95)
+          OR ((WindowCost > 0.0) AND NOT HasResponse) THEN
+        Stage := 4;
+    ELSE
+        Stage := 3;
+    END_IF;
+    Ticks := 0;
+    Total := 0.0;
+    Crossings := 0;
+    LastSide := 0;
+    Blocked := FALSE;
+    HasResponse := FALSE;
+    LastPV := PV;
+END_IF;
+IF (Stage = 2) OR (Stage = 3) THEN
+    EffectiveTi := TrialTi;
+END_IF;
+
+END_FUNCTION_BLOCK
+
+
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
+FUNCTION_BLOCK FB_LevelInput
+VAR_INPUT
+    SPRequest : REAL;
+    ModelPV : REAL;
+    TestPV : REAL;
+    UseTestPV : BOOL;
+    ModelOpen : BOOL;
+    ModelClose : BOOL;
+    Enable : BOOL;
+    Permit : BOOL;
+    LevelFault : BOOL;
+    DriveFault : BOOL;
+    Reset : BOOL;
+    InitModel : BOOL;
+    LimitOpen : BOOL;
+    LimitClose : BOOL;
+END_VAR
+VAR_OUTPUT
+    SP : REAL;
+    PV : REAL;
+    EndOpen : BOOL;
+    EndClose : BOOL;
+    SPRejected : BOOL;
+    Healthy : BOOL;
+END_VAR
+(* @END_DECLARATION := '0' *)
+
+SPRejected := NOT ((SPRequest >= -315.0) AND (SPRequest <= 315.0));
+IF NOT SPRejected THEN
+    SP := SPRequest;
+END_IF;
+PV := ModelPV;
+IF UseTestPV THEN
+    PV := TestPV;
+END_IF;
+EndOpen := ModelOpen OR LimitOpen;
+EndClose := ModelClose OR LimitClose;
+Healthy := Enable AND Permit AND NOT (Reset OR InitModel OR LevelFault OR DriveFault)
+           AND NOT (EndOpen AND EndClose)
+           AND (PV >= -315.0) AND (PV <= 315.0);
+
+END_FUNCTION_BLOCK
+
+
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
+FUNCTION_BLOCK FB_LevelModel
+VAR_INPUT
+    Opening : REAL;
+    InitModel : BOOL;
+    InitialLevel : REAL;
+    ValveAtDrain : BOOL;
+    Disturb : REAL;         (* добавка к притоку, мм/с *)
+    DelayTicks : INT := 20;
+    FlowTau : REAL := 3.0;  (* с *)
+END_VAR
+VAR_OUTPUT
+    PV : REAL;
+    ValveFlow : REAL;      (* расход в пересчёте на скорость уровня, мм/с *)
+    NetFlow : REAL;
+END_VAR
+VAR
+    Buffer : ARRAY [0..300] OF REAL;
+    Head : INT;
+    Index : INT;
+    K : INT;
+    TargetFlow : REAL;
+    FirstScan : BOOL := TRUE;
+    InitSample : BOOL;
+END_VAR
+(* @END_DECLARATION := '0' *)
+
+TargetFlow := 0.1 * Opening;
+InitSample := FirstScan OR InitModel;
+IF InitSample THEN
+    FirstScan := FALSE;
+    PV := LIMIT(-315.0, InitialLevel, 315.0);
+    Head := 0;
+    ValveFlow := TargetFlow;
+    FOR K := 0 TO 300 DO
+        Buffer[K] := TargetFlow;
+    END_FOR;
+ELSE
+    Buffer[Head] := TargetFlow;
+    Index := Head - LIMIT(0, DelayTicks, 300);
+    IF Index < 0 THEN
+        Index := Index + 301;
+    END_IF;
+    ValveFlow := ValveFlow + (Buffer[Index] - ValveFlow) * (0.1 / (0.1 + MAX(0.0, FlowTau)));
+    Head := Head + 1;
+    IF Head > 300 THEN
+        Head := 0;
+    END_IF;
+END_IF;
+
+IF ValveAtDrain THEN
+    NetFlow := 4.0 + Disturb - ValveFlow;
+ELSE
+    NetFlow := ValveFlow + Disturb - 4.0;
+END_IF;
+IF NOT InitSample THEN
+    PV := LIMIT(-315.0, PV + 0.1 * NetFlow, 315.0);
+END_IF;
+
+END_FUNCTION_BLOCK
+
+
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
+FUNCTION_BLOCK FB_PID
+
+(* ------------------- Входные параметры ------------------- *)
+VAR_INPUT
+    Enable    : BOOL;  (* Разрешение работы: FALSE - блок остановлен, CV = 0 *)
+    AutoMode  : BOOL;  (* Режим: TRUE - автоматический, FALSE - ручной *)
+    Reset     : BOOL;  (* Сброс по уровню: пока Reset = TRUE, выходы обнулены *)
+    SP        : REAL;  (* Уставка регулирования *)
+    PV        : REAL;  (* Измеренное значение (вход датчика) *)
+    Kp        : REAL;  (* Коэффициент усиления, должен быть >= 0 *)
+    Ti        : REAL;  (* Время интегрирования, с; Ti = 0 - интеграл отключен *)
+    Td        : REAL;  (* Время дифференцирования, с; Td = 0 - дифференциал отключен *)
+    Tf        : REAL;  (* Постоянная времени фильтра D, с *)
+    CycleTime : REAL;  (* Период вызова блока Ts, с; должен быть > 0 *)
+    DeadBand  : REAL;  (* Полуширина зоны нечувствительности в ед. PV; 0 - отключена *)
+    OutMin    : REAL;  (* Нижний предел выхода CV *)
+    OutMax    : REAL;  (* Верхний предел выхода CV; должно быть OutMax >= OutMin *)
+    ManualOut : REAL;  (* Выход в ручном режиме (ограничивается пределами) *)
+    Reverse   : BOOL;  (* FALSE - прямое, TRUE - обратное направление регулирования *)
+END_VAR
+
+(* ------------------- Выходные параметры ------------------- *)
+VAR_OUTPUT
+    CV         : REAL;  (* Управляющее воздействие. При останове, сбросе или Fault = 0 *)
+    Error      : REAL;  (* Фактическая ошибка с учетом направления регулирования *)
+    ErrorPID   : REAL;  (* Ошибка, скорректированная зоной нечувствительности *)
+    P          : REAL;  (* Пропорциональная составляющая *)
+    I          : REAL;  (* Интегральная составляющая (текущее значение интегратора) *)
+    D          : REAL;  (* Дифференциальная составляющая (фильтрованная) *)
+    InDeadBand : BOOL;  (* TRUE - в автомате ошибка внутри включённой зоны *)
+    Saturated  : BOOL;  (* TRUE - рабочий выход равен одному из текущих пределов *)
+    Fault      : BOOL;  (* TRUE - обнаружена ошибка входных параметров *)
+    Status     : UINT;  (* Код состояния регулятора (таблица - в README.md) *)
+END_VAR
+
+(* ------------------- Внутренние переменные ------------------- *)
+VAR
+    FirstCycle : BOOL := TRUE; (* Инициализация истории PV при первом вызове *)
+    Istate     : REAL;         (* Накопитель интегратора *)
+    Iround     : REAL;         (* Поправка округления при суммировании шагов I *)
+    Dstate     : REAL;         (* Состояние D-фильтра в прямом направлении *)
+    Dprev      : REAL;         (* Предыдущий D со знаком текущего направления *)
+    PVprev     : REAL;         (* Предыдущее измерение PV *)
+    PrevAuto   : BOOL;         (* Предыдущий рабочий такт был автоматическим *)
+    PrevValid  : BOOL;         (* Снимок предыдущего рабочего CV действителен *)
+    PrevInBand : BOOL;         (* Предыдущий рабочий такт был внутри зоны *)
+    Dtime      : REAL;         (* Tf + CycleTime *)
+    PD         : REAL;         (* Сумма P и D *)
+    BaseCV     : REAL;         (* Неограниченный выход без нового шага I *)
+    Istep      : REAL;         (* Шаг I с поправкой округления *)
+    NextI      : REAL;         (* Сумма I после очередного шага *)
+    Track      : BOOL;         (* Первый такт из ручного в авто при Ti > 0 *)
+    Hold       : BOOL;         (* Удержание предыдущего CV в зоне *)
+END_VAR
+(* @END_DECLARATION := '0' *)
+
+(* ---------- 1. Проверка параметров и приоритетные режимы ---------- *)
+Fault := (Kp < 0.0) OR (Ti < 0.0) OR (Td < 0.0) OR (Tf < 0.0)
+      OR (DeadBand < 0.0) OR (CycleTime <= 0.0) OR (OutMin > OutMax);
+
+IF FirstCycle THEN
+    FirstCycle := FALSE;
+    PVprev := PV;
+END_IF;
+
+IF (NOT Enable) OR Fault OR Reset THEN
+    Status := 0;
+    IF Enable AND Fault THEN
+        Status := 16;
+    END_IF;
+    CV         := 0.0;
+    Error      := 0.0;
+    ErrorPID   := 0.0;
+    P          := 0.0;
+    I          := 0.0;
+    D          := 0.0;
+    InDeadBand := FALSE;
+    Saturated  := FALSE;
+    Istate     := 0.0;
+    Iround     := 0.0;
+    Dstate     := 0.0;
+    PVprev     := PV;
+    PrevValid  := FALSE;
+    PrevAuto   := FALSE;
+    PrevInBand := FALSE;
+    RETURN;
+END_IF;
+
+(* ---------- 2. Ошибка и D-фильтр (общие для ручного и авто) ---------- *)
+Error := SP - PV;
+Dprev := Dstate;
+IF Td > 0.0 THEN
+    Dtime := Tf + CycleTime;
+    Dstate := (Tf / Dtime) * Dstate + (Kp * Td / Dtime) * (PVprev - PV);
+ELSE
+    Dstate := 0.0;
+END_IF;
+PVprev := PV;
+D := Dstate;
+IF Reverse THEN
+    Error := -Error;
+    D := -D;
+    Dprev := -Dprev;
+END_IF;
+
+(* ---------- 3. Режимы работы ---------- *)
+Track := AutoMode AND PrevValid AND (NOT PrevAuto) AND (Ti > 0.0);
+IF NOT AutoMode THEN
+    P := 0.0;
+    D := 0.0;
+    ErrorPID := 0.0;
+    InDeadBand := FALSE;
+    Istate := 0.0;
+    Iround := 0.0;
+    CV := ManualOut;
+ELSE
+    InDeadBand := (DeadBand > 0.0) AND (ABS(Error) <= DeadBand);
+    IF InDeadBand THEN
+        ErrorPID := 0.0;
+    ELSIF Error > 0.0 THEN
+        ErrorPID := Error - DeadBand;
+    ELSE
+        ErrorPID := Error + DeadBand;
+    END_IF;
+    P := Kp * ErrorPID;
+    PD := P + D;
+
+    Hold := InDeadBand AND PrevValid AND PrevAuto;
+    IF Ti = 0.0 THEN
+        Istate := 0.0;
+        Iround := 0.0;
+    END_IF;
+
+    IF (NOT Track) AND (NOT Hold) THEN
+        IF Ti > 0.0 THEN
+            IF PrevInBand THEN
+                (* Компенсируем D предыдущего такта, чтобы в CV попало
+                   изменение D за один такт и новая реакция на ошибку. *)
+                Istate := CV - Dprev;
+                Iround := 0.0;
+            END_IF;
+
+            (* Компенсация округления сохраняет малые шаги I в REAL. *)
+            BaseCV := PD + Istate;
+            Istep := Kp * (CycleTime / Ti) * ErrorPID - Iround;
+            IF ((Istep > 0.0) AND (BaseCV >= OutMax))
+               OR ((Istep < 0.0) AND (BaseCV <= OutMin)) THEN
+                Iround := 0.0;
+                CV := BaseCV;
+            ELSIF (Istep > 0.0) AND (Istep >= OutMax - BaseCV) THEN
+                Istate := OutMax - PD;
+                Iround := 0.0;
+                CV := OutMax;
+            ELSIF (Istep < 0.0) AND (Istep <= OutMin - BaseCV) THEN
+                Istate := OutMin - PD;
+                Iround := 0.0;
+                CV := OutMin;
+            ELSE
+                NextI := Istate + Istep;
+                Iround := (NextI - Istate) - Istep;
+                Istate := NextI;
+                CV := PD + Istate;
+            END_IF;
+        ELSE
+            CV := PD;
+        END_IF;
+    END_IF;
+END_IF;
+
+(* ---------- 4. Текущие пределы, трекинг и диагностика ---------- *)
+IF CV > OutMax THEN
+    CV := OutMax;
+ELSIF CV < OutMin THEN
+    CV := OutMin;
+END_IF;
+IF Track THEN
+    Istate := CV - PD;
+    Iround := 0.0;
+END_IF;
+
+I := Istate;
+Saturated := (CV = OutMin) OR (CV = OutMax);
+IF NOT AutoMode THEN
+    Status := 1;
+ELSIF Saturated THEN
+    Status := 4;
+ELSIF InDeadBand THEN
+    Status := 3;
+ELSE
+    Status := 2;
+END_IF;
+
+PrevAuto := AutoMode;
+PrevValid := TRUE;
+PrevInBand := InDeadBand;
+
+END_FUNCTION_BLOCK
+
+
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
+FUNCTION_BLOCK FB_PositionPID
+VAR_INPUT
+    Healthy : BOOL;
+    Armed : BOOL;
+    AutoMode : BOOL;
+    SP : REAL;
+    PV : REAL;
+    Position : REAL;
+    ManualOut : REAL;
+    Reverse : BOOL;
+    Kp : REAL;
+    Ti : REAL;
+    Td : REAL;
+    Tf : REAL;
+    DeadBand : REAL := 5.0;
+END_VAR
+VAR_OUTPUT
+    CV : REAL;
+    Error : REAL;           (* SP - PV, в единицах измерения PV *)
+    InDeadBand : BOOL;
+    Fault : BOOL;
+END_VAR
+VAR
+    Pid : FB_PID;
+    Ready : BOOL;
+    WasReady : BOOL;
+    RequestedAuto : BOOL;
+    HandCV : REAL;
+END_VAR
+(* @END_DECLARATION := '0' *)
+
+Ready := Healthy AND Armed;
+RequestedAuto := AutoMode;
+HandCV := ManualOut;
+IF Ready AND NOT WasReady AND AutoMode THEN
+    (* После разрешения автоматики сначала привязываем CV к позиции. *)
+    RequestedAuto := FALSE;
+    HandCV := Position;
+END_IF;
+Pid(Enable := Ready, AutoMode := RequestedAuto, Reset := FALSE, SP := SP, PV := PV,
+    Kp := Kp, Ti := Ti, Td := Td, Tf := Tf, CycleTime := 0.1, DeadBand := DeadBand,
+    OutMin := 0.0, OutMax := 100.0, ManualOut := HandCV, Reverse := Reverse);
+WasReady := Ready AND NOT Pid.Fault;
+CV := Pid.CV;
+Error := SP - PV;
+InDeadBand := Pid.InDeadBand;
+Fault := Pid.Fault;
+
+END_FUNCTION_BLOCK
+
+
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
+FUNCTION_BLOCK FB_TuneMonitor
+VAR_INPUT
+    FeedFlow : REAL;
+    UseFeedFlow : BOOL;
+    FeedFlowValid : BOOL;
+    FeedPressIn : REAL;
+    UseFeedPressIn : BOOL;
+    FeedPressInValid : BOOL;
+    FeedPressOut : REAL;
+    UseFeedPressOut : BOOL;
+    FeedPressOutValid : BOOL;
+    SteamFlow : REAL;
+    UseSteamFlow : BOOL;
+    SteamFlowValid : BOOL;
+    SteamPress : REAL;
+    UseSteamPress : BOOL;
+    SteamPressValid : BOOL;
+    StemPos : REAL;
+    UseStemPos : BOOL;
+    StemPosValid : BOOL;
+END_VAR
+VAR_OUTPUT
+    ChannelMask : INT;
+    PressureDrop : REAL;
+END_VAR
+(* @END_DECLARATION := '0' *)
+
+(* Входы доступны в Watch. Биты маски соответствуют порядку каналов. *)
+ChannelMask := 0;
+IF UseFeedFlow AND FeedFlowValid THEN
+    ChannelMask := ChannelMask + 1;
+END_IF;
+IF UseFeedPressIn AND FeedPressInValid THEN
+    ChannelMask := ChannelMask + 2;
+END_IF;
+IF UseFeedPressOut AND FeedPressOutValid THEN
+    ChannelMask := ChannelMask + 4;
+END_IF;
+IF UseSteamFlow AND SteamFlowValid THEN
+    ChannelMask := ChannelMask + 8;
+END_IF;
+IF UseSteamPress AND SteamPressValid THEN
+    ChannelMask := ChannelMask + 16;
+END_IF;
+IF UseStemPos AND StemPosValid THEN
+    ChannelMask := ChannelMask + 32;
+END_IF;
+PressureDrop := 0.0;
+IF UseFeedPressIn AND FeedPressInValid AND UseFeedPressOut AND FeedPressOutValid THEN
+    PressureDrop := FeedPressIn - FeedPressOut;
+END_IF;
+
+END_FUNCTION_BLOCK
+
+
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
+FUNCTION_BLOCK FB_ValveAdjust
+VAR_INPUT
+    More : BOOL;                (* команды за истекшие 100 мс *)
+    Less : BOOL;
+    SensorPosition : REAL;
+    UseSensor : BOOL := TRUE;
+    SensorFault : BOOL;
+    Armed : BOOL;
+    LimitOpen : BOOL;
+    LimitClose : BOOL;
+    ClearEstimate : BOOL;       (* потеря опорной позиции *)
+    Anchor : BOOL;
+    AnchorPosition : REAL := 40.0;
+    AnchorOpeningFlank : BOOL := TRUE;
+    OpenTime : REAL := 40.0;
+    CloseTime : REAL := 45.0;
+    CompBacklash : BOOL := TRUE;
+    BacklashTicks : INT := 6;
+    CoastTicks : INT := 2;
+    CompSettle : BOOL := TRUE;
+    SettleTicks : INT := 4;
+END_VAR
+VAR_OUTPUT
+    Position : REAL := 40.0;
+    PositionValid : BOOL;
+    PositionEstimated : BOOL;
+    Moved : BOOL;               (* подтверждение либо расчёт, согласно PositionEstimated *)
+    Settling : BOOL;
+    SettleLeft : INT;
+    TakeupLeft : INT;           (* оценка остатка для последней команды *)
+    TuneFault : BOOL;
+    PulsesToMotion : DINT;      (* включая импульс с первым обнаруженным ходом *)
+END_VAR
+VAR
+    Estimate : FB_ValveMotion;
+    PrevAnchor : BOOL;
+    PrevValid : BOOL;
+    PrevUseSensor : BOOL;
+    Bound : BOOL;
+    DoAnchor : BOOL;
+    ReferencePosition : REAL;
+    ReferenceOpeningFlank : BOOL;
+    EndReference : INT;
+    PrevEndReference : INT;
+    InvalidLimits : BOOL;
+    PrevPosition : REAL;
+    Play : INT;
+    PreviousCommand : INT;
+    Command : INT;
+    TrackedDirection : INT;
+    MotionSeen : BOOL;
+    ChangePP : REAL;
+END_VAR
+(* @END_DECLARATION := '0' *)
+
+TuneFault := NOT ((OpenTime >= 0.1) AND (OpenTime <= 1000.0)
+                  AND (CloseTime >= 0.1) AND (CloseTime <= 1000.0))
+             OR (BacklashTicks < 0) OR (BacklashTicks > 100)
+             OR (CoastTicks < 0) OR (CoastTicks > 50)
+             OR (SettleTicks < 0) OR (SettleTicks > 600);
+InvalidLimits := LimitOpen AND LimitClose;
+EndReference := 0;
+IF NOT (UseSensor OR ClearEstimate OR TuneFault OR InvalidLimits) THEN
+    IF LimitOpen THEN
+        EndReference := 1;
+    ELSIF LimitClose THEN
+        EndReference := -1;
+    END_IF;
+END_IF;
+
+ReferencePosition := AnchorPosition;
+ReferenceOpeningFlank := AnchorOpeningFlank;
+DoAnchor := Anchor AND NOT PrevAnchor AND (EndReference = 0)
+            AND NOT (Armed OR More OR Less OR ClearEstimate OR TuneFault OR InvalidLimits)
+            AND (AnchorPosition >= 0.0) AND (AnchorPosition <= 100.0);
+
+(* Однократная привязка позволяет уйти от концевика, пока контакт ещё держится. *)
+IF (EndReference <> 0) AND (EndReference <> PrevEndReference) THEN
+    DoAnchor := TRUE;
+    ReferenceOpeningFlank := EndReference = 1;
+    ReferencePosition := 0.0;
+    IF ReferenceOpeningFlank THEN
+        ReferencePosition := 100.0;
+    END_IF;
+END_IF;
+PrevEndReference := EndReference;
+PrevAnchor := Anchor;
+
+IF ClearEstimate OR TuneFault OR InvalidLimits THEN
+    Bound := FALSE;
+ELSIF DoAnchor THEN
+    Bound := TRUE;
+END_IF;
+
+Play := 0;
+IF CompBacklash THEN
+    Play := BacklashTicks;
+END_IF;
+
+(* Оценка обновляется каждый такт, если известна её опорная позиция. *)
+Estimate(More := More AND Bound, Less := Less AND Bound, SetReference := DoAnchor,
+         RefPosition := ReferencePosition, RefOpeningFlank := ReferenceOpeningFlank,
+         OpenTime := OpenTime, CloseTime := CloseTime, BacklashTicks := Play, CoastTicks := CoastTicks);
+
+PositionEstimated := NOT UseSensor;
+IF UseSensor THEN
+    PositionValid := NOT SensorFault AND (SensorPosition >= 0.0) AND (SensorPosition <= 100.0);
+    Position := SensorPosition;
+ELSE
+    PositionValid := Bound;
+    Position := Estimate.Position;
+END_IF;
+
+ChangePP := Position - PrevPosition;
+Moved := PositionValid AND PrevValid AND (UseSensor = PrevUseSensor)
+         AND NOT DoAnchor AND (ABS(ChangePP) > 0.0001);
+PrevPosition := Position;
+PrevValid := PositionValid;
+PrevUseSensor := UseSensor;
+
+(* Выдержка отсчитывается от последнего такта эффективного движения.
+   Во время действующего импульса она не прерывает его. *)
+IF NOT CompSettle OR NOT PositionValid OR TuneFault THEN
+    SettleLeft := 0;
+ELSIF Moved THEN
+    SettleLeft := SettleTicks;
+ELSIF SettleLeft > 0 THEN
+    SettleLeft := SettleLeft - 1;
+END_IF;
+Settling := SettleLeft > 0;
+
+TakeupLeft := 0;
+IF NOT UseSensor AND Bound AND NOT TuneFault THEN
+    IF More THEN
+        TakeupLeft := Play - Estimate.Slack;
+    ELSIF Less THEN
+        TakeupLeft := Estimate.Slack;
+    END_IF;
+END_IF;
+
+(* Счётчик помогает увидеть, в каком импульсе начался ход.
+   Оценка по времени показывает расчётное, а не измеренное движение. *)
+Command := 0;
+IF More AND NOT Less THEN
+    Command := 1;
+ELSIF Less AND NOT More THEN
+    Command := -1;
+END_IF;
+IF NOT Armed OR NOT PositionValid OR TuneFault THEN
+    TrackedDirection := 0;
+    PulsesToMotion := 0;
+    MotionSeen := FALSE;
+ELSIF Command <> 0 THEN
+    IF Command <> TrackedDirection THEN
+        TrackedDirection := Command;
+        PulsesToMotion := 0;
+        MotionSeen := FALSE;
+    END_IF;
+    IF NOT MotionSeen AND (Command <> PreviousCommand) AND (PulsesToMotion < 2147483647) THEN
+        PulsesToMotion := PulsesToMotion + 1;
+    END_IF;
+    IF Moved AND ((More AND (ChangePP > 0.0)) OR (Less AND (ChangePP < 0.0))) THEN
+        MotionSeen := TRUE;
+    END_IF;
+END_IF;
+PreviousCommand := Command;
+
+END_FUNCTION_BLOCK
+
+
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
+FUNCTION_BLOCK FB_ValveMotion
+VAR_INPUT
+    More : BOOL;
+    Less : BOOL;
+    SetReference : BOOL;
+    RefPosition : REAL := 40.0;
+    RefOpeningFlank : BOOL := TRUE;
+    OpenTime : REAL := 40.0;  (* с на полный ход *)
+    CloseTime : REAL := 45.0;
+    BacklashTicks : INT;     (* один такт = 0,1 с *)
+    CoastTicks : INT;        (* выбег на половине скорости *)
+END_VAR
+VAR_OUTPUT
+    Position : REAL := 40.0;
+    LimitOpen : BOOL;
+    LimitClose : BOOL;
+    Moved : BOOL;
+    Slack : INT;            (* 0 — упор люфта при закрытии *)
+END_VAR
+VAR
+    FirstScan : BOOL := TRUE;
+    Direction : INT;
+    LastDirection : INT;
+    CoastLeft : INT;
+    Play : INT;
+    StepPP : REAL;
+    NextPosition : REAL;
+END_VAR
+(* @END_DECLARATION := '0' *)
+
+Play := LIMIT(0, BacklashTicks, 100);
+IF FirstScan OR SetReference THEN
+    FirstScan := FALSE;
+    Position := LIMIT(0.0, RefPosition, 100.0);
+    Slack := 0;
+    IF RefOpeningFlank THEN
+        Slack := Play;
+    END_IF;
+    LastDirection := 0;
+    CoastLeft := 0;
+    Moved := FALSE;
+ELSE
+    Slack := LIMIT(0, Slack, Play);
+    Direction := 0;
+    StepPP := 0.0;
+    IF More AND NOT Less THEN
+        Direction := 1;
+    ELSIF Less AND NOT More THEN
+        Direction := -1;
+    END_IF;
+    IF Direction <> 0 THEN
+        CoastLeft := 0;
+        LastDirection := Direction;
+        IF (Direction = 1) AND (Slack < Play) THEN
+            Slack := Slack + 1;
+        ELSIF (Direction = -1) AND (Slack > 0) THEN
+            Slack := Slack - 1;
+        ELSE
+            (* Такт, завершивший выбор люфта, целиком ушёл на люфт. *)
+            StepPP := 1.0;
+            CoastLeft := LIMIT(0, CoastTicks, 50);
+        END_IF;
+    ELSIF CoastLeft > 0 THEN
+        Direction := LastDirection;
+        CoastLeft := CoastLeft - 1;
+        StepPP := 0.5;
+    END_IF;
+    NextPosition := Position;
+    IF Direction = 1 THEN
+        NextPosition := MIN(100.0, Position + StepPP * 10.0 / MAX(OpenTime, 0.1));
+    ELSIF Direction = -1 THEN
+        NextPosition := MAX(0.0, Position - StepPP * 10.0 / MAX(CloseTime, 0.1));
+    END_IF;
+    Moved := NextPosition <> Position;
+    Position := NextPosition;
+END_IF;
+LimitOpen := Position >= 100.0;
+LimitClose := Position <= 0.0;
+
+END_FUNCTION_BLOCK
+
+
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
+FUNCTION_BLOCK FB_ValvePulse
+VAR_INPUT
+    Healthy : BOOL;
+    Arm : BOOL;                 (* новый фронт после остановки *)
+    PidFault : BOOL;
+    PositionValid : BOOL;
+    TuneFault : BOOL;
+    CV : REAL;
+    Position : REAL;
+    PositionTol : REAL := 0.5;
+    LimitOpen : BOOL;
+    LimitClose : BOOL;
+    PulseSec : REAL := 0.3;
+    PauseTicks : INT := 3;
+    ReverseTicks : INT := 8;
+    StartTicks : INT := 10;
+    CoastTicks : INT;           (* минимальная пауза с учётом заданного выбега *)
+    Settling : BOOL;
+    InhibitMotion : BOOL;       (* пауза без снятия разрешения *)
+END_VAR
+VAR_OUTPUT
+    More : BOOL;
+    Less : BOOL;
+    Armed : BOOL;
+    PulseRejected : BOOL;
+    PulseTicks : INT;
+    PulseActualSec : REAL;
+    PulseLeft : INT;
+    OffTicks : INT;
+    PulsesInDirection : DINT;
+    ConfigFault : BOOL;
+END_VAR
+VAR
+    PreviousArm : BOOL;
+    ArmEdge : BOOL;
+    Stopped : BOOL;
+    Active : INT;
+    LastDirection : INT;
+    Demand : INT;
+    DelaySame : INT;
+    DelayReverse : INT;
+    StartLeft : INT;
+    WasArmed : BOOL;
+END_VAR
+(* @END_DECLARATION := '0' *)
+
+ArmEdge := Arm AND NOT PreviousArm;
+PreviousArm := Arm;
+PulseRejected := NOT ((PulseSec >= 0.0) AND (PulseSec <= 10.0));
+PulseTicks := 0;
+IF NOT PulseRejected THEN
+    PulseTicks := DINT_TO_INT(TRUNC(PulseSec * 10.0 + 0.5));
+END_IF;
+PulseActualSec := INT_TO_REAL(PulseTicks) * 0.1;
+
+More := FALSE;
+Less := FALSE;
+ConfigFault := PulseRejected OR TuneFault
+           OR NOT ((PositionTol >= 0.0) AND (PositionTol <= 100.0))
+           OR (CoastTicks < 0) OR (CoastTicks > 50)
+           OR (PauseTicks < 1) OR (PauseTicks > 600)
+           OR (ReverseTicks < 1) OR (ReverseTicks > 600)
+           OR (StartTicks < 1) OR (StartTicks > 600);
+Stopped := NOT Healthy OR PidFault OR NOT PositionValid OR ConfigFault OR (PulseTicks = 0)
+           OR (LimitOpen AND LimitClose);
+IF Stopped THEN
+    Armed := FALSE;
+    Active := 0;
+    LastDirection := 0;
+    PulseLeft := 0;
+    StartLeft := 0;
+    OffTicks := 0;
+    PulsesInDirection := 0;
+    RETURN;
+END_IF;
+WasArmed := Armed;
+IF ArmEdge THEN
+    Armed := TRUE;
+END_IF;
+IF NOT Armed THEN
+    RETURN;
+END_IF;
+IF NOT WasArmed THEN
+    StartLeft := MAX(MAX(StartTicks, CoastTicks), MAX(PauseTicks, ReverseTicks));
+END_IF;
+IF StartLeft > 0 THEN
+    StartLeft := StartLeft - 1;
+    RETURN;
+END_IF;
+
+Demand := 0;
+IF NOT InhibitMotion THEN
+    IF (CV - Position > PositionTol) AND NOT LimitOpen THEN
+        Demand := 1;
+    ELSIF (Position - CV > PositionTol) AND NOT LimitClose THEN
+        Demand := -1;
+    END_IF;
+END_IF;
+
+IF Active <> 0 THEN
+    IF (Demand = Active) AND (PulseLeft > 0) THEN
+        More := Active = 1;
+        Less := Active = -1;
+        PulseLeft := PulseLeft - 1;
+        RETURN;
+    END_IF;
+    Active := 0;
+    PulseLeft := 0;
+    OffTicks := 0;
+    DelaySame := MAX(PauseTicks, CoastTicks);
+    DelayReverse := MAX(ReverseTicks, CoastTicks);
+END_IF;
+
+IF (Demand <> 0) AND NOT Settling THEN
+    IF (LastDirection = 0)
+        OR ((Demand = LastDirection) AND (OffTicks >= DelaySame))
+        OR ((Demand <> LastDirection) AND (OffTicks >= DelayReverse)) THEN
+        IF Demand <> LastDirection THEN
+            PulsesInDirection := 0;
+        END_IF;
+        IF PulsesInDirection < 2147483647 THEN
+            PulsesInDirection := PulsesInDirection + 1;
+        END_IF;
+        Active := Demand;
+        LastDirection := Demand;
+        PulseLeft := PulseTicks - 1;
+        OffTicks := 0;
+        More := Active = 1;
+        Less := Active = -1;
+        RETURN;
+    END_IF;
+END_IF;
+OffTicks := MIN(600, OffTicks + 1);
+
+END_FUNCTION_BLOCK
+
+
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
+FUNCTION_BLOCK FB_ValveReg
+VAR_INPUT
+    Healthy : BOOL;
+    Arm : BOOL;
+    AutoMode : BOOL := TRUE;
+    SP : REAL;
+    PV : REAL;
+    Kp : REAL;
+    Ti : REAL;
+    Td : REAL;
+    Tf : REAL;
+    DeadBand : REAL;
+    Reverse : BOOL;
+    ManualOut : REAL;
+
+    SensorPosition : REAL;
+    UseSensor : BOOL := TRUE;
+    SensorFault : BOOL;
+    ClearEstimate : BOOL;
+    Anchor : BOOL;
+    AnchorPosition : REAL := 40.0;
+    AnchorOpeningFlank : BOOL := TRUE;
+    OpenTime : REAL := 40.0;
+    CloseTime : REAL := 45.0;
+
+    CompBacklash : BOOL := TRUE;
+    BacklashTicks : INT := 6;
+    CoastTicks : INT := 2;
+    CompSettle : BOOL := TRUE;
+    SettleTicks : INT := 4;
+
+    PositionTol : REAL := 0.5;
+    PulseSec : REAL := 0.3;
+    PauseTicks : INT := 3;
+    ReverseTicks : INT := 8;
+    StartTicks : INT := 10;
+    LimitOpen : BOOL;
+    LimitClose : BOOL;
+END_VAR
+VAR_OUTPUT
+    UP : BOOL;    (* Открыть *)
+    Down : BOOL;  (* Закрыть *)
+END_VAR
+VAR
+    Adjust : FB_ValveAdjust;
+    Control : FB_PositionPID;
+    Drive : FB_ValvePulse;
+END_VAR
+(* @END_DECLARATION := '0' *)
+
+(* UP и Down на входе расчёта описывают истекшие 100 мс. *)
+Adjust(More := UP, Less := Down, SensorPosition := SensorPosition,
+       UseSensor := UseSensor, SensorFault := SensorFault, Armed := Drive.Armed,
+       LimitOpen := LimitOpen, LimitClose := LimitClose,
+       ClearEstimate := ClearEstimate, Anchor := Anchor, AnchorPosition := AnchorPosition,
+       AnchorOpeningFlank := AnchorOpeningFlank, OpenTime := OpenTime, CloseTime := CloseTime,
+       CompBacklash := CompBacklash, BacklashTicks := BacklashTicks, CoastTicks := CoastTicks,
+       CompSettle := CompSettle, SettleTicks := SettleTicks);
+
+Control(Healthy := Healthy, Armed := Drive.Armed, AutoMode := AutoMode, SP := SP, PV := PV,
+        Position := Adjust.Position, ManualOut := ManualOut, Reverse := Reverse,
+        Kp := Kp, Ti := Ti, Td := Td, Tf := Tf, DeadBand := DeadBand);
+
+Drive(Healthy := Healthy, Arm := Arm, PidFault := Control.Fault,
+      PositionValid := Adjust.PositionValid, TuneFault := Adjust.TuneFault,
+      CV := Control.CV, Position := Adjust.Position, PositionTol := PositionTol,
+      LimitOpen := LimitOpen, LimitClose := LimitClose, PulseSec := PulseSec,
+      PauseTicks := PauseTicks, ReverseTicks := ReverseTicks, StartTicks := StartTicks,
+      CoastTicks := CoastTicks, Settling := Adjust.Settling,
+      InhibitMotion := AutoMode AND Control.InDeadBand);
+
+UP := Drive.More;
+Down := Drive.Less;
+
+END_FUNCTION_BLOCK
+
+
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
+PROGRAM PLC_PRG
+VAR
+    valve : FB_ValveMotion;
+    vessel : FB_LevelModel;
+    inputs : FB_LevelInput;
+    tuner : FB_AutoTune;
+    regulator : FB_ValveReg;
+    monitor : FB_TuneMonitor;
+
+    (* Оператор и виртуальные разрешения *)
+    SPRequest : REAL := 0.0;  (* мм *)
+    Enable : BOOL := TRUE;
+    Permit : BOOL := TRUE;
+    Arm : BOOL;
+    Reset : BOOL;
+    AutoMode : BOOL := TRUE;
+    ManualOut : REAL := 40.0;
+    Reverse : BOOL;
+    LevelFault : BOOL;
+    DriveFault : BOOL;
+    SensorFault : BOOL;
+    LimitOpen : BOOL;
+    LimitClose : BOOL;
+
+    (* Настройка ПИД *)
+    Kp : REAL := 0.8;   (* п.п. открытия на мм *)
+    Ti : REAL := 30.0;  (* с *)
+    Td : REAL := 0.0;
+    Tf : REAL := 0.2;
+    DeadBand : REAL := 5.0;  (* мм *)
+
+    (* Команды и оценка движения привода *)
+    PulseSec : REAL := 0.3;
+    PauseTicks : INT := 3;
+    ReverseTicks : INT := 8;
+    StartTicks : INT := 10;
+    PositionTol : REAL := 0.5;
+    UseSensor : BOOL := TRUE;
+    Anchor : BOOL;
+    AnchorPosition : REAL := 40.0;
+    AnchorOpeningFlank : BOOL := TRUE;
+    OpenTime : REAL := 40.0;
+    CloseTime : REAL := 45.0;
+    CompBacklash : BOOL := TRUE;
+    BacklashTicks : INT := 6;
+    CoastTicks : INT := 2;
+    CompSettle : BOOL := TRUE;
+    SettleTicks : INT := 4;
+
+    (* Модель объекта и проверка точек измерения *)
+    InitModel : BOOL;
+    InitialOpening : REAL := 40.0;
+    InitialLevel : REAL := 0.0;
+    ValveAtDrain : BOOL;
+    Disturb : REAL;
+    ModelOpenTime : REAL := 40.0;
+    ModelCloseTime : REAL := 45.0;
+    ModelBacklashTicks : INT := 6;
+    ModelCoastTicks : INT := 2;
+    ModelDelayTicks : INT := 20;
+    ModelFlowTau : REAL := 3.0;
+    UseTestPV : BOOL;
+    TestPV : REAL;
+
+    (* Отдельное разрешение и команды наладки *)
+    TuneEnable : BOOL;
+    TuneStart : BOOL;
+    TuneStop : BOOL;
+    TuneReset : BOOL;
+
+    (* Дополнительные измерения только для наблюдения *)
+    UseFeedFlow : BOOL;
+    FeedFlowValid : BOOL;
+    SimFeedPressIn : REAL;
+    UseFeedPressIn : BOOL;
+    FeedPressInValid : BOOL;
+    SimFeedPressOut : REAL;
+    UseFeedPressOut : BOOL;
+    FeedPressOutValid : BOOL;
+    SimSteamFlow : REAL;
+    UseSteamFlow : BOOL;
+    SteamFlowValid : BOOL;
+    SimSteamPress : REAL;
+    UseSteamPress : BOOL;
+    SteamPressValid : BOOL;
+    UseStemPos : BOOL;
+    StemPosValid : BOOL;
+
+    ValvePosition : REAL;
+    ModelPV : REAL;
+    ValveFlow : REAL;
+    NetFlow : REAL;
+    SP : REAL;
+    PV : REAL;
+    Healthy : BOOL;
+    EffectiveTi : REAL;
+    UP : BOOL;
+    Down : BOOL;
+    ChannelMask : INT;
+    PressureDrop : REAL;
+END_VAR
+(* @END_DECLARATION := '0' *)
+(* Задвижка. Команды за предыдущие 100 мс *)
+valve(
+    More := UP,
+    Less := Down,
+    SetReference := InitModel,
+    RefPosition := InitialOpening,
+    RefOpeningFlank := TRUE,
+    OpenTime := ModelOpenTime,
+    CloseTime := ModelCloseTime,
+    BacklashTicks := ModelBacklashTicks,
+    CoastTicks := ModelCoastTicks
+);
+ValvePosition := valve.Position;
+
+(* Положение, задержка расхода и уровень *)
+vessel(
+    Opening := ValvePosition,
+    InitModel := InitModel,
+    InitialLevel := InitialLevel,
+    ValveAtDrain := ValveAtDrain,
+    Disturb := Disturb,
+    DelayTicks := ModelDelayTicks,
+    FlowTau := ModelFlowTau
+);
+ModelPV := vessel.PV;
+ValveFlow := vessel.ValveFlow;
+NetFlow := vessel.NetFlow;
+
+(* Уставка, датчик уровня и разрешения *)
+inputs(
+    SPRequest := SPRequest,
+    ModelPV := ModelPV,
+    TestPV := TestPV,
+    UseTestPV := UseTestPV,
+    ModelOpen := valve.LimitOpen,
+    ModelClose := valve.LimitClose,
+    Enable := Enable,
+    Permit := Permit,
+    LevelFault := LevelFault,
+    DriveFault := DriveFault,
+    Reset := Reset,
+    InitModel := InitModel,
+    LimitOpen := LimitOpen,
+    LimitClose := LimitClose
+);
+SP := inputs.SP;
+PV := inputs.PV;
+Healthy := inputs.Healthy;
+
+(* Автокоррекция Ti. Входы привода за предыдущий такт *)
+tuner(
+    TuneEnable := TuneEnable,
+    TuneStart := TuneStart,
+    TuneStop := TuneStop,
+    TuneReset := TuneReset,
+    Healthy := Healthy,
+    Armed := regulator.Drive.Armed,
+    AutoMode := AutoMode,
+    SP := SP,
+    PV := PV,
+    Kp := Kp,
+    Ti := Ti,
+    Td := Td,
+    DeadBand := DeadBand,
+    Reverse := Reverse,
+    Saturated := regulator.Control.Pid.Saturated
+);
+EffectiveTi := tuner.EffectiveTi;
+
+(* Регулятор уровня. UP — открыть, Down — закрыть *)
+regulator(
+    Healthy := Healthy,
+    Arm := Arm,
+    AutoMode := AutoMode,
+    SP := SP,
+    PV := PV,
+    Kp := Kp,
+    Ti := EffectiveTi,
+    Td := Td,
+    Tf := Tf,
+    DeadBand := DeadBand,
+    Reverse := Reverse,
+    ManualOut := ManualOut,
+    SensorPosition := ValvePosition,
+    UseSensor := UseSensor,
+    SensorFault := SensorFault,
+    ClearEstimate := InitModel,
+    Anchor := Anchor,
+    AnchorPosition := AnchorPosition,
+    AnchorOpeningFlank := AnchorOpeningFlank,
+    OpenTime := OpenTime,
+    CloseTime := CloseTime,
+    CompBacklash := CompBacklash,
+    BacklashTicks := BacklashTicks,
+    CoastTicks := CoastTicks,
+    CompSettle := CompSettle,
+    SettleTicks := SettleTicks,
+    PositionTol := PositionTol,
+    PulseSec := PulseSec,
+    PauseTicks := PauseTicks,
+    ReverseTicks := ReverseTicks,
+    StartTicks := StartTicks,
+    LimitOpen := inputs.EndOpen,
+    LimitClose := inputs.EndClose
+);
+UP := regulator.UP;
+Down := regulator.Down;
+
+(* Диагностика измерений *)
+monitor(
+    FeedFlow := ValveFlow,
+    UseFeedFlow := UseFeedFlow,
+    FeedFlowValid := FeedFlowValid,
+    FeedPressIn := SimFeedPressIn,
+    UseFeedPressIn := UseFeedPressIn,
+    FeedPressInValid := FeedPressInValid,
+    FeedPressOut := SimFeedPressOut,
+    UseFeedPressOut := UseFeedPressOut,
+    FeedPressOutValid := FeedPressOutValid,
+    SteamFlow := SimSteamFlow,
+    UseSteamFlow := UseSteamFlow,
+    SteamFlowValid := SteamFlowValid,
+    SteamPress := SimSteamPress,
+    UseSteamPress := UseSteamPress,
+    SteamPressValid := SteamPressValid,
+    StemPos := ValvePosition,
+    UseStemPos := UseStemPos,
+    StemPosValid := StemPosValid
+);
+ChannelMask := monitor.ChannelMask;
+PressureDrop := monitor.PressureDrop;
+
+
+END_PROGRAM

@@ -1,0 +1,11 @@
+__pycache__/
+*Temp/
+*.SDB
+*.SYM
+*.DFR
+*.bak
+*.ci
+*.ri
+*.prx
+
+.local/
