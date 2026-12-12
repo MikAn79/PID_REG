@@ -312,19 +312,41 @@ END_FUNCTION_BLOCK
 (* @PATH := '' *)
 (* @OBJECTFLAGS := '0, 8' *)
 (* @SYMFILEFLAGS := '2048' *)
-FUNCTION_BLOCK FB_PressurePermit
+FUNCTION_BLOCK FB_PressureBench
 VAR_INPUT
     Enable : BOOL;
     Permit : BOOL;
     Reset : BOOL;
     PressureFault : BOOL;
     InitModel : BOOL;
+    StartBelowSetpoint : BOOL;
 END_VAR
 VAR_OUTPUT
     Healthy : BOOL;
+    ModelEnable : BOOL;
+    InitialOpening : REAL;
+    InitialPressure : REAL;
+    ActiveStartBelowSetpoint : BOOL;
+END_VAR
+VAR
+    FirstScan : BOOL := TRUE;
 END_VAR
 (* @END_DECLARATION := '0' *)
 
+(* Выбор сценария применяется при запуске или инициализации модели. *)
+IF FirstScan OR InitModel THEN
+    FirstScan := FALSE;
+    ActiveStartBelowSetpoint := StartBelowSetpoint;
+    IF ActiveStartBelowSetpoint THEN
+        InitialOpening := 24.0;
+        InitialPressure := 1.2;
+    ELSE
+        InitialOpening := 30.0;
+        InitialPressure := 1.5;
+    END_IF;
+END_IF;
+
+ModelEnable := NOT InitModel;
 Healthy := Enable AND Permit AND NOT (Reset OR PressureFault OR InitModel);
 
 END_FUNCTION_BLOCK
@@ -785,9 +807,9 @@ END_FUNCTION_BLOCK
 (* @SYMFILEFLAGS := '2048' *)
 PROGRAM PLC_PRG
 VAR
+    Bench : FB_PressureBench;
     Valve : FB_ValveMotion;
     Plant : FB_ProcessModel;
-    Interlock : FB_PressurePermit;
     Regulator : FB_ValveReg;
 
     Enable : BOOL := TRUE;
@@ -807,7 +829,7 @@ VAR
     UseSensor : BOOL := TRUE;
     SensorFault : BOOL;
     Anchor : BOOL;
-    AnchorPosition : REAL := 24.0;
+    AnchorPosition : REAL := 30.0;
     AnchorOpeningFlank : BOOL := TRUE;
     OpenTime : REAL := 20.0;
     CloseTime : REAL := 20.0;
@@ -822,9 +844,12 @@ VAR
     ReverseTicks : INT := 2;
     StartTicks : INT := 10;
 
+    StartBelowSetpoint : BOOL;
     InitModel : BOOL;
-    InitialOpening : REAL := 24.0;
-    InitialPressure : REAL := 1.2;
+    ActiveStartBelowSetpoint : BOOL;
+    ModelEnable : BOOL;
+    InitialOpening : REAL;
+    InitialPressure : REAL;
     ModelOpenTime : REAL := 20.0;
     ModelCloseTime : REAL := 20.0;
     ModelBacklashTicks : INT;
@@ -840,6 +865,67 @@ END_VAR
 (* @END_DECLARATION := '0' *)
 _FBD_BODY
 _NETWORKS : 4
+_NETWORK
+
+_COMMENT
+'Выбор начального состояния и разрешение стенда'
+_END_COMMENT
+_ASSIGN
+_FUNCTIONBLOCK
+Bench
+_BOX_EXPR : 6
+_OPERAND
+_EXPRESSION
+_POSITIV
+Enable
+_OPERAND
+_EXPRESSION
+_POSITIV
+Permit
+_OPERAND
+_EXPRESSION
+_POSITIV
+Reset
+_OPERAND
+_EXPRESSION
+_POSITIV
+PressureFault
+_OPERAND
+_EXPRESSION
+_POSITIV
+InitModel
+_OPERAND
+_EXPRESSION
+_POSITIV
+StartBelowSetpoint
+_EXPRESSION
+_POSITIV
+FB_PressureBench
+_OUTPUTS : 4
+_OUTPUT
+_POSITIV
+_NO_SET
+ModelEnable
+_OUTPUT
+_POSITIV
+_NO_SET
+InitialOpening
+_OUTPUT
+_POSITIV
+_NO_SET
+InitialPressure
+_OUTPUT
+_POSITIV
+_NO_SET
+ActiveStartBelowSetpoint
+_EXPRESSION
+_POSITIV
+_OUTPUTS : 1
+_OUTPUT
+_POSITIV
+_NO_SET
+Healthy
+
 _NETWORK
 
 _COMMENT
@@ -925,7 +1011,7 @@ _BOX_EXPR : 7
 _OPERAND
 _EXPRESSION
 _POSITIV
-TRUE
+ModelEnable
 _OPERAND
 _EXPRESSION
 _POSITIV
@@ -961,47 +1047,6 @@ _OUTPUT
 _POSITIV
 _NO_SET
 PV
-
-_NETWORK
-
-_COMMENT
-'Разрешение стенда'
-_END_COMMENT
-_ASSIGN
-_FUNCTIONBLOCK
-Interlock
-_BOX_EXPR : 5
-_OPERAND
-_EXPRESSION
-_POSITIV
-Enable
-_OPERAND
-_EXPRESSION
-_POSITIV
-Permit
-_OPERAND
-_EXPRESSION
-_POSITIV
-Reset
-_OPERAND
-_EXPRESSION
-_POSITIV
-PressureFault
-_OPERAND
-_EXPRESSION
-_POSITIV
-InitModel
-_EXPRESSION
-_POSITIV
-FB_PressurePermit
-_OUTPUTS : 0
-_EXPRESSION
-_POSITIV
-_OUTPUTS : 1
-_OUTPUT
-_POSITIV
-_NO_SET
-Healthy
 
 _NETWORK
 

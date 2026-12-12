@@ -4,9 +4,9 @@
 
 [Установка, запуск и импорт по шагам](IMPORT_CODESYS.md) · [Все проекты, исходники и проверки](reports/README.md)
 
-## Варианты с одним блоком FBD и выходами UP / Down
+## Регулятор FBD с выходами UP / Down
 
-[Проекты 1.1.0 и 1.2.0 с блоком FB_ValveReg](pressure-2out/README.md)
+[Проект FB_ValveReg. Запуск с равновесия или с выходом на уставку](pressure-2out/README.md)
 
 ## Базовый ПИД 1.1.0
 

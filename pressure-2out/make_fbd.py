@@ -1,4 +1,4 @@
-"""Готовит два самостоятельных импорта POU для CoDeSys 2.3."""
+"""Готовит импорт POU для CoDeSys 2.3."""
 import re
 from pathlib import Path
 
@@ -11,14 +11,15 @@ HEADER = """(* @NESTEDCOMMENTS := 'Yes' *)
 END_DECL = "(* @END_DECLARATION := '0' *)"
 
 NETWORKS = (
+    ("Выбор начального состояния и разрешение стенда", "Bench", "FB_PressureBench",
+     "Enable Permit Reset PressureFault InitModel StartBelowSetpoint",
+     "Healthy ModelEnable InitialOpening InitialPressure ActiveStartBelowSetpoint"),
     ("Модель задвижки. Команды за предыдущие 100 мс", "Valve", "FB_ValveMotion", """
         UP Down InitModel InitialOpening TRUE ModelOpenTime ModelCloseTime
         ModelBacklashTicks ModelCoastTicks
     """, "Position _EMPTY _EMPTY _EMPTY _EMPTY"),
     ("Модель давления по фактической позиции", "Plant", "FB_ProcessModel",
-     "TRUE Position Disturb 0.05 5.0 0.1 InitialPressure", "PV"),
-    ("Разрешение стенда", "Interlock", "FB_PressurePermit",
-     "Enable Permit Reset PressureFault InitModel", "Healthy"),
+     "ModelEnable Position Disturb 0.05 5.0 0.1 InitialPressure", "PV"),
     ("Регулятор давления. UP — открыть, Down — закрыть", "Regulator", "FB_ValveReg", """
         Healthy Arm AutoMode SP PV Kp Ti Td Tf DeadBand Reverse ManualOut
         Position UseSensor SensorFault InitModel Anchor AnchorPosition AnchorOpeningFlank OpenTime CloseTime
@@ -29,9 +30,9 @@ NETWORKS = (
 
 DECLARATIONS = """PROGRAM PLC_PRG
 VAR
+    Bench : FB_PressureBench;
     Valve : FB_ValveMotion;
     Plant : FB_ProcessModel;
-    Interlock : FB_PressurePermit;
     Regulator : FB_ValveReg;
 
     Enable : BOOL := TRUE;
@@ -51,7 +52,7 @@ VAR
     UseSensor : BOOL := TRUE;
     SensorFault : BOOL;
     Anchor : BOOL;
-    AnchorPosition : REAL := {opening};
+    AnchorPosition : REAL := 30.0;
     AnchorOpeningFlank : BOOL := TRUE;
     OpenTime : REAL := 20.0;
     CloseTime : REAL := 20.0;
@@ -66,9 +67,12 @@ VAR
     ReverseTicks : INT := 2;
     StartTicks : INT := 10;
 
+    StartBelowSetpoint : BOOL;
     InitModel : BOOL;
-    InitialOpening : REAL := {opening};
-    InitialPressure : REAL := {pressure};
+    ActiveStartBelowSetpoint : BOOL;
+    ModelEnable : BOOL;
+    InitialOpening : REAL;
+    InitialPressure : REAL;
     ModelOpenTime : REAL := 20.0;
     ModelCloseTime : REAL := 20.0;
     ModelBacklashTicks : INT;
@@ -83,10 +87,11 @@ VAR
 END_VAR
 """
 
-WATCH = """Arm Regulator.Drive.Armed AutoMode SP PV Regulator.Control.Error
+WATCH = """StartBelowSetpoint InitModel ActiveStartBelowSetpoint InitialOpening InitialPressure
+Arm Regulator.Drive.Armed AutoMode SP PV Position Disturb UP Down Regulator.Control.Error
 Regulator.Control.Pid.ErrorPID Regulator.Control.Pid.I Regulator.Control.Pid.D
-Regulator.Control.InDeadBand Regulator.Control.CV ManualOut Position Regulator.Adjust.PositionEstimated
-UP Down PulseSec BacklashTicks CoastTicks CompBacklash CompSettle SettleTicks
+Regulator.Control.InDeadBand Regulator.Control.CV ManualOut Regulator.Adjust.PositionEstimated
+PulseSec BacklashTicks CoastTicks CompBacklash CompSettle SettleTicks
 Regulator.Adjust.PulsesToMotion Regulator.Drive.ConfigFault"""
 
 
@@ -133,8 +138,6 @@ BLOCKS = {path.stem: pack_st(path) for path in paths}
 
 if __name__ == "__main__":
     fbd = f"_FBD_BODY\n_NETWORKS : {len(NETWORKS)}" + "".join(build_network(*net) for net in NETWORKS)
-    for version, opening, pressure in (("1.1.0", "30.0", "1.5"), ("1.2.0", "24.0", "1.2")):
-        program = DECLARATIONS.format(opening=opening, pressure=pressure)
-        native_write(ROOT / version / "PID_REG_2OUT_FBD.exp", "\n\n".join(BLOCKS.values())
-                     + "\n\n" + HEADER + program + END_DECL + "\n" + fbd + "\nEND_PROGRAM\n")
+    native_write(ROOT / "PID_REG_2OUT_FBD.exp", "\n\n".join(BLOCKS.values())
+                 + "\n\n" + HEADER + DECLARATIONS + END_DECL + "\n" + fbd + "\nEND_PROGRAM\n")
     native_write(ROOT / "PID_REG_2OUT.wtc", "".join(f"PLC_PRG.{name}\n" for name in WATCH.split()))
