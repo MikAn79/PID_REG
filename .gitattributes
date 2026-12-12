@@ -6,3 +6,6 @@ codesys/PID_Impulse_watch.wtc -text -diff
 *.pro binary
 reports/**/*.exp -text -diff
 reports/**/*.wtc -text -diff
+
+pressure-2out/**/*.exp -text -diff
+pressure-2out/**/*.wtc -text -diff
