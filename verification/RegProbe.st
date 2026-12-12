@@ -19,6 +19,8 @@ VAR
     StoredCV : REAL;
     Tracking : BOOL;
     Unit : FB_ProbeChecks;
+    BandLevel : FB_ProbeDeadBand;
+    BandPressure : FB_ProbeDeadBand;
     WireCase : INT;
     WireTick : INT;
     WireFailed : INT;
@@ -33,6 +35,8 @@ IF Done THEN
 END_IF;
 FOR K := 1 TO 600 DO
     Unit();
+    BandLevel(PressureUnits := FALSE);
+    BandPressure(PressureUnits := TRUE);
     IF WireCase < 14 THEN
         WireTick := WireTick + 1;
         ManualClose := (WireCase MOD 2) = 1;

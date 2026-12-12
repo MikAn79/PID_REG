@@ -13,9 +13,12 @@ program = program.replace("    (* Оператор и виртуальные р�
 program = program.replace("    ValvePosition : REAL;", "END_VAR\nVAR_OUTPUT\n    ValvePosition : REAL;", 1)
 source = (ROOT / "verification/RegProbe.st").read_text()
 source = source.replace("END_VAR", "END_VAR\n" + END_DECL, 1)
-checks = (ROOT / "verification/FB_ProbeChecks.st").read_text()
-last_var = checks.rindex("END_VAR") + len("END_VAR")
-checks = checks[:last_var] + "\n" + END_DECL + checks[last_var:]
+blocks = []
+for filename in ("FB_ProbeChecks.st", "FB_ProbeDeadBand.st"):
+    block = (ROOT / "verification" / filename).read_text()
+    last_var = block.rindex("END_VAR") + len("END_VAR")
+    blocks.append(HEADER + block[:last_var] + "\n" + END_DECL + block[last_var:])
+
 resource = """RESOURCE
 
 TASK PID_100ms (PRIORITY := 1, INTERVAL := T#100ms);
@@ -25,7 +28,7 @@ END_TASK
 
 END_RESOURCE
 """
-native_write(stage / f"Probe-{variant}.exp", program + "\n" + HEADER + source + "\n" + HEADER + checks + "\n" + resource)
+native_write(stage / f"Probe-{variant}.exp", program + "\n" + HEADER + source + "\n" + "\n".join(blocks) + "\n" + resource)
 native_write(
     stage / "probe.wtc",
     "".join(
@@ -38,6 +41,16 @@ native_write(
                          for i in range(4 if name == "RunTicks" else 6)),
                        *(f"Unit.{name}" for name in ("HeldCV", "HeldI", "BandError", "BandErrorPID",
                                                       "BandCV", "BandI", "BandDChanged")))
+    ),
+)
+native_write(
+    stage / "DeadBandProbe.wtc",
+    "".join(
+        f"RegProbe.{probe}.{signal}\n"
+        for probe in ("BandLevel", "BandPressure")
+        for signal in ("Done", "Checks", "Failures", "FailAt", "BeforeUP", "CutUP", "ResumedUP",
+                       "BeforeDown", "CutDown", "ResumedDown", "ManualDown", "ReturnedAuto",
+                       "HeldCV", "InBandCV", "HeldI", "InBandI")
     ),
 )
 wpath = "Z:" + str(stage).replace("/", "\\")
