@@ -50,6 +50,7 @@ END_VAR
 (* UP и Down на входе расчёта описывают истекшие 100 мс. *)
 Adjust(More := UP, Less := Down, SensorPosition := SensorPosition,
        UseSensor := UseSensor, SensorFault := SensorFault, Armed := Drive.Armed,
+       LimitOpen := LimitOpen, LimitClose := LimitClose,
        ClearEstimate := ClearEstimate, Anchor := Anchor, AnchorPosition := AnchorPosition,
        AnchorOpeningFlank := AnchorOpeningFlank, OpenTime := OpenTime, CloseTime := CloseTime,
        CompBacklash := CompBacklash, BacklashTicks := BacklashTicks, CoastTicks := CoastTicks,

@@ -14,7 +14,7 @@ program = program.replace("    ValvePosition : REAL;", "END_VAR\nVAR_OUTPUT\n   
 source = (ROOT / "verification/RegProbe.st").read_text()
 source = source.replace("END_VAR", "END_VAR\n" + END_DECL, 1)
 blocks = []
-for filename in ("FB_ProbeChecks.st", "FB_ProbeDeadBand.st"):
+for filename in ("FB_ProbeChecks.st", "FB_ProbeDeadBand.st", "FB_ProbeEndStops.st"):
     block = (ROOT / "verification" / filename).read_text()
     last_var = block.rindex("END_VAR") + len("END_VAR")
     blocks.append(HEADER + block[:last_var] + "\n" + END_DECL + block[last_var:])
@@ -51,6 +51,14 @@ native_write(
         for signal in ("Done", "Checks", "Failures", "FailAt", "BeforeUP", "CutUP", "ResumedUP",
                        "BeforeDown", "CutDown", "ResumedDown", "ManualDown", "ReturnedAuto",
                        "HeldCV", "InBandCV", "HeldI", "InBandI")
+    ),
+)
+native_write(
+    stage / "EndStopsProbe.wtc",
+    "".join(
+        f"RegProbe.EndStops.{name}\n"
+        for name in ("Done", "Checks", "Failures", "FailAt", "AtClose", "AwayFromClose", "AtOpen",
+                     "AwayFromOpen", "ConflictInvalid", "ResetRecovery", "FeedbackPreserved", "SwitchToEstimate")
     ),
 )
 wpath = "Z:" + str(stage).replace("/", "\\")

@@ -37,26 +37,8 @@ Implementation of the task configuration
 Check of the parameter configuration
 Hardware-Configuration
 POU indices:62 (0%)
-Size of used data: 828 of 131072 bytes (0.63%)
+Size of used data: 840 of 131072 bytes (0.64%)
 Size of used retain data: 0 of 16384 bytes (0.00%)
 0 Error(s), 0 Warning(s).
-Exporting 'FB_PID' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'FB_PositionPID' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'FB_PressureBench' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'FB_ProcessModel' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'FB_ValveAdjust' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'FB_ValveMotion' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'FB_ValvePulse' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'FB_ValveReg' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'PLC_PRG' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'Global_Variables' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'Variable_Configuration' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'Alarm configuration' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'Library Manager' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'Parameter Manager' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'PLC Configuration' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'Task configuration' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Exporting 'Workspace' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-UNIFIED-PRESSURE.EXP'
-Export finished
 >>CoDeSys: The project has changed. Save it before closing? (Type: 'YESNOCANCEL', Return: 'Yes')
-Z:\mnt\data\CODEX_PROJEKT\REG_UR\.local\rebuild-unified-pressure.cmd: 0 Error(s), 0 Warning(s).
+Z:\mnt\data\CODEX_PROJEKT\PID_REG\REG_UR\.local\rebuild-limit-pressure.cmd: 0 Error(s), 0 Warning(s).

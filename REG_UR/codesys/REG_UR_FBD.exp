@@ -381,6 +381,8 @@ VAR_INPUT
     UseSensor : BOOL := TRUE;
     SensorFault : BOOL;
     Armed : BOOL;
+    LimitOpen : BOOL;
+    LimitClose : BOOL;
     ClearEstimate : BOOL;       (* потеря опорной позиции *)
     Anchor : BOOL;
     AnchorPosition : REAL := 40.0;
@@ -411,6 +413,11 @@ VAR
     PrevUseSensor : BOOL;
     Bound : BOOL;
     DoAnchor : BOOL;
+    ReferencePosition : REAL;
+    ReferenceOpeningFlank : BOOL;
+    EndReference : INT;
+    PrevEndReference : INT;
+    InvalidLimits : BOOL;
     PrevPosition : REAL;
     Play : INT;
     PreviousCommand : INT;
@@ -426,10 +433,35 @@ TuneFault := NOT ((OpenTime >= 0.1) AND (OpenTime <= 1000.0)
              OR (BacklashTicks < 0) OR (BacklashTicks > 100)
              OR (CoastTicks < 0) OR (CoastTicks > 50)
              OR (SettleTicks < 0) OR (SettleTicks > 600);
-DoAnchor := Anchor AND NOT PrevAnchor AND NOT (Armed OR More OR Less OR ClearEstimate OR TuneFault)
+InvalidLimits := LimitOpen AND LimitClose;
+EndReference := 0;
+IF NOT (UseSensor OR ClearEstimate OR TuneFault OR InvalidLimits) THEN
+    IF LimitOpen THEN
+        EndReference := 1;
+    ELSIF LimitClose THEN
+        EndReference := -1;
+    END_IF;
+END_IF;
+
+ReferencePosition := AnchorPosition;
+ReferenceOpeningFlank := AnchorOpeningFlank;
+DoAnchor := Anchor AND NOT PrevAnchor AND (EndReference = 0)
+            AND NOT (Armed OR More OR Less OR ClearEstimate OR TuneFault OR InvalidLimits)
             AND (AnchorPosition >= 0.0) AND (AnchorPosition <= 100.0);
+
+(* Однократная привязка позволяет уйти от концевика, пока контакт ещё держится. *)
+IF (EndReference <> 0) AND (EndReference <> PrevEndReference) THEN
+    DoAnchor := TRUE;
+    ReferenceOpeningFlank := EndReference = 1;
+    ReferencePosition := 0.0;
+    IF ReferenceOpeningFlank THEN
+        ReferencePosition := 100.0;
+    END_IF;
+END_IF;
+PrevEndReference := EndReference;
 PrevAnchor := Anchor;
-IF ClearEstimate OR TuneFault THEN
+
+IF ClearEstimate OR TuneFault OR InvalidLimits THEN
     Bound := FALSE;
 ELSIF DoAnchor THEN
     Bound := TRUE;
@@ -442,7 +474,7 @@ END_IF;
 
 (* Оценка обновляется каждый такт, если известна её опорная позиция. *)
 Estimate(More := More AND Bound, Less := Less AND Bound, SetReference := DoAnchor,
-         RefPosition := AnchorPosition, RefOpeningFlank := AnchorOpeningFlank,
+         RefPosition := ReferencePosition, RefOpeningFlank := ReferenceOpeningFlank,
          OpenTime := OpenTime, CloseTime := CloseTime, BacklashTicks := Play, CoastTicks := CoastTicks);
 
 PositionEstimated := NOT UseSensor;
@@ -795,6 +827,7 @@ END_VAR
 (* UP и Down на входе расчёта описывают истекшие 100 мс. *)
 Adjust(More := UP, Less := Down, SensorPosition := SensorPosition,
        UseSensor := UseSensor, SensorFault := SensorFault, Armed := Drive.Armed,
+       LimitOpen := LimitOpen, LimitClose := LimitClose,
        ClearEstimate := ClearEstimate, Anchor := Anchor, AnchorPosition := AnchorPosition,
        AnchorOpeningFlank := AnchorOpeningFlank, OpenTime := OpenTime, CloseTime := CloseTime,
        CompBacklash := CompBacklash, BacklashTicks := BacklashTicks, CoastTicks := CoastTicks,

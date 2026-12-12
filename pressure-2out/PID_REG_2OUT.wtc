@@ -19,7 +19,15 @@ PLC_PRG.Regulator.Control.Pid.D
 PLC_PRG.Regulator.Control.InDeadBand
 PLC_PRG.Regulator.Control.CV
 PLC_PRG.ManualOut
+PLC_PRG.UseSensor
+PLC_PRG.Valve.LimitOpen
+PLC_PRG.Valve.LimitClose
+PLC_PRG.Regulator.Adjust.Position
+PLC_PRG.Regulator.Adjust.PositionValid
 PLC_PRG.Regulator.Adjust.PositionEstimated
+PLC_PRG.AnchorPosition
+PLC_PRG.AnchorOpeningFlank
+PLC_PRG.Anchor
 PLC_PRG.PulseSec
 PLC_PRG.BacklashTicks
 PLC_PRG.CoastTicks

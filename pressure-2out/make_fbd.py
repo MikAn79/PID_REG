@@ -90,7 +90,9 @@ END_VAR
 WATCH = """StartBelowSetpoint InitModel ActiveStartBelowSetpoint InitialOpening InitialPressure
 Arm Regulator.Drive.Armed AutoMode SP PV Position Disturb UP Down Regulator.Control.Error
 Regulator.Control.Pid.ErrorPID Regulator.Control.Pid.I Regulator.Control.Pid.D
-Regulator.Control.InDeadBand Regulator.Control.CV ManualOut Regulator.Adjust.PositionEstimated
+Regulator.Control.InDeadBand Regulator.Control.CV ManualOut UseSensor
+Valve.LimitOpen Valve.LimitClose Regulator.Adjust.Position Regulator.Adjust.PositionValid
+Regulator.Adjust.PositionEstimated AnchorPosition AnchorOpeningFlank Anchor
 PulseSec BacklashTicks CoastTicks CompBacklash CompSettle SettleTicks
 Regulator.Adjust.PulsesToMotion Regulator.Drive.ConfigFault"""
 
