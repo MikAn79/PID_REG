@@ -54,9 +54,9 @@ FOR K := 1 TO 600 DO
         PLC_PRG.LimitClose := (WireTick = 13) AND ((WireCase - WireCase MOD 2) / 2 = 6) AND ManualClose;
         PLC_PRG();
         IF WireTick = 12 THEN
-            DirectionObserved := (PLC_PRG.More = NOT ManualClose) AND (PLC_PRG.Less = ManualClose);
+            DirectionObserved := (PLC_PRG.UP = NOT ManualClose) AND (PLC_PRG.Down = ManualClose);
         ELSIF WireTick = 13 THEN
-            IF NOT DirectionObserved OR PLC_PRG.More OR PLC_PRG.Less THEN
+            IF NOT DirectionObserved OR PLC_PRG.UP OR PLC_PRG.Down THEN
                 WireFailed := WireFailed + 1;
             END_IF;
             WireChecked := WireChecked + 1;
@@ -123,18 +123,18 @@ FOR K := 1 TO 600 DO
         IF (Sc = 4) AND (T = 1) THEN
             WasInClosedStartup := PLC_PRG.ValvePosition = 0.0;
         END_IF;
-        IF PLC_PRG.More AND PLC_PRG.Less THEN
+        IF PLC_PRG.UP AND PLC_PRG.Down THEN
             Failed := Failed + 1;
         END_IF;
         IF (Sc = 2) AND (T = 30) THEN
-            StoredCV := PLC_PRG.CVout;
+            StoredCV := PLC_PRG.regulator.Control.CV;
         ELSIF (Sc = 2) AND (T = 31) THEN
-            Tracking := PLC_PRG.CVout = StoredCV;
+            Tracking := PLC_PRG.regulator.Control.CV = StoredCV;
         END_IF;
 
         IF T >= Offset THEN
-            MaxError[Sc] := MAX(MaxError[Sc], ABS(PLC_PRG.Error));
-            IF ABS(PLC_PRG.Error) > 5.0 THEN
+            MaxError[Sc] := MAX(MaxError[Sc], ABS(PLC_PRG.regulator.Control.Error));
+            IF ABS(PLC_PRG.regulator.Control.Error) > 5.0 THEN
                 WentOutside := TRUE;
                 LastOutside[Sc] := T - Offset;
             ELSIF WentOutside AND (FirstReturn[Sc] = 0) THEN
@@ -143,7 +143,7 @@ FOR K := 1 TO 600 DO
             IF WentOutside THEN
                 Cross[Sc] := MAX(Cross[Sc], -SignErr * PLC_PRG.PV);
             END_IF;
-            Active := PLC_PRG.More OR PLC_PRG.Less;
+            Active := PLC_PRG.UP OR PLC_PRG.Down;
             IF Active AND NOT WasActive THEN
                 Starts[Sc] := Starts[Sc] + 1;
             END_IF;

@@ -1,4 +1,4 @@
-FUNCTION_BLOCK FB_LevelControl
+FUNCTION_BLOCK FB_PositionPID
 VAR_INPUT
     Healthy : BOOL;
     Armed : BOOL;
@@ -12,10 +12,11 @@ VAR_INPUT
     Ti : REAL;
     Td : REAL;
     Tf : REAL;
+    DeadBand : REAL := 5.0;
 END_VAR
 VAR_OUTPUT
     CV : REAL;
-    Error : REAL;           (* SP - PV, мм *)
+    Error : REAL;           (* SP - PV, в единицах измерения PV *)
     InDeadBand : BOOL;
     Fault : BOOL;
 END_VAR
@@ -36,7 +37,7 @@ IF Ready AND NOT WasReady AND AutoMode THEN
     HandCV := Position;
 END_IF;
 Pid(Enable := Ready, AutoMode := RequestedAuto, Reset := FALSE, SP := SP, PV := PV,
-    Kp := Kp, Ti := Ti, Td := Td, Tf := Tf, CycleTime := 0.1, DeadBand := 5.0,
+    Kp := Kp, Ti := Ti, Td := Td, Tf := Tf, CycleTime := 0.1, DeadBand := DeadBand,
     OutMin := 0.0, OutMax := 100.0, ManualOut := HandCV, Reverse := Reverse);
 WasReady := Ready AND NOT Pid.Fault;
 CV := Pid.CV;

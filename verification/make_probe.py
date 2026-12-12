@@ -35,7 +35,9 @@ native_write(
                                                      "FinalPV", "MaxError") for i in range(11)),
                        *(f"Unit.{name}[{i}]" for name in ("RunTicks", "ActualAfter", "EstOnAfter",
                                                          "EstOffAfter", "FlowAfter")
-                         for i in range(4 if name == "RunTicks" else 6)))
+                         for i in range(4 if name == "RunTicks" else 6)),
+                       *(f"Unit.{name}" for name in ("HeldCV", "HeldI", "BandError", "BandErrorPID",
+                                                      "BandCV", "BandI", "BandDChanged")))
     ),
 )
 wpath = "Z:" + str(stage).replace("/", "\\")

@@ -2,60 +2,6 @@
 (* @PATH := '' *)
 (* @OBJECTFLAGS := '0, 8' *)
 (* @SYMFILEFLAGS := '2048' *)
-FUNCTION_BLOCK FB_LevelControl
-VAR_INPUT
-    Healthy : BOOL;
-    Armed : BOOL;
-    AutoMode : BOOL;
-    SP : REAL;
-    PV : REAL;
-    Position : REAL;
-    ManualOut : REAL;
-    Reverse : BOOL;
-    Kp : REAL;
-    Ti : REAL;
-    Td : REAL;
-    Tf : REAL;
-END_VAR
-VAR_OUTPUT
-    CV : REAL;
-    Error : REAL;           (* SP - PV, мм *)
-    InDeadBand : BOOL;
-    Fault : BOOL;
-END_VAR
-VAR
-    Pid : FB_PID;
-    Ready : BOOL;
-    WasReady : BOOL;
-    RequestedAuto : BOOL;
-    HandCV : REAL;
-END_VAR
-(* @END_DECLARATION := '0' *)
-
-Ready := Healthy AND Armed;
-RequestedAuto := AutoMode;
-HandCV := ManualOut;
-IF Ready AND NOT WasReady AND AutoMode THEN
-    (* После разрешения автоматики сначала привязываем CV к позиции. *)
-    RequestedAuto := FALSE;
-    HandCV := Position;
-END_IF;
-Pid(Enable := Ready, AutoMode := RequestedAuto, Reset := FALSE, SP := SP, PV := PV,
-    Kp := Kp, Ti := Ti, Td := Td, Tf := Tf, CycleTime := 0.1, DeadBand := 5.0,
-    OutMin := 0.0, OutMax := 100.0, ManualOut := HandCV, Reverse := Reverse);
-WasReady := Ready AND NOT Pid.Fault;
-CV := Pid.CV;
-Error := SP - PV;
-InDeadBand := Pid.InDeadBand;
-Fault := Pid.Fault;
-
-END_FUNCTION_BLOCK
-
-
-(* @NESTEDCOMMENTS := 'Yes' *)
-(* @PATH := '' *)
-(* @OBJECTFLAGS := '0, 8' *)
-(* @SYMFILEFLAGS := '2048' *)
 FUNCTION_BLOCK FB_LevelInput
 VAR_INPUT
     SPRequest : REAL;
@@ -364,6 +310,61 @@ END_IF;
 PrevAuto := AutoMode;
 PrevValid := TRUE;
 PrevInBand := InDeadBand;
+
+END_FUNCTION_BLOCK
+
+
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
+FUNCTION_BLOCK FB_PositionPID
+VAR_INPUT
+    Healthy : BOOL;
+    Armed : BOOL;
+    AutoMode : BOOL;
+    SP : REAL;
+    PV : REAL;
+    Position : REAL;
+    ManualOut : REAL;
+    Reverse : BOOL;
+    Kp : REAL;
+    Ti : REAL;
+    Td : REAL;
+    Tf : REAL;
+    DeadBand : REAL := 5.0;
+END_VAR
+VAR_OUTPUT
+    CV : REAL;
+    Error : REAL;           (* SP - PV, в единицах измерения PV *)
+    InDeadBand : BOOL;
+    Fault : BOOL;
+END_VAR
+VAR
+    Pid : FB_PID;
+    Ready : BOOL;
+    WasReady : BOOL;
+    RequestedAuto : BOOL;
+    HandCV : REAL;
+END_VAR
+(* @END_DECLARATION := '0' *)
+
+Ready := Healthy AND Armed;
+RequestedAuto := AutoMode;
+HandCV := ManualOut;
+IF Ready AND NOT WasReady AND AutoMode THEN
+    (* После разрешения автоматики сначала привязываем CV к позиции. *)
+    RequestedAuto := FALSE;
+    HandCV := Position;
+END_IF;
+Pid(Enable := Ready, AutoMode := RequestedAuto, Reset := FALSE, SP := SP, PV := PV,
+    Kp := Kp, Ti := Ti, Td := Td, Tf := Tf, CycleTime := 0.1, DeadBand := DeadBand,
+    OutMin := 0.0, OutMax := 100.0, ManualOut := HandCV, Reverse := Reverse);
+WasReady := Ready AND NOT Pid.Fault;
+CV := Pid.CV;
+Error := SP - PV;
+InDeadBand := Pid.InDeadBand;
+Fault := Pid.Fault;
 
 END_FUNCTION_BLOCK
 
@@ -738,14 +739,91 @@ END_FUNCTION_BLOCK
 (* @PATH := '' *)
 (* @OBJECTFLAGS := '0, 8' *)
 (* @SYMFILEFLAGS := '2048' *)
+FUNCTION_BLOCK FB_ValveReg
+VAR_INPUT
+    Healthy : BOOL;
+    Arm : BOOL;
+    AutoMode : BOOL := TRUE;
+    SP : REAL;
+    PV : REAL;
+    Kp : REAL;
+    Ti : REAL;
+    Td : REAL;
+    Tf : REAL;
+    DeadBand : REAL;
+    Reverse : BOOL;
+    ManualOut : REAL;
+
+    SensorPosition : REAL;
+    UseSensor : BOOL := TRUE;
+    SensorFault : BOOL;
+    ClearEstimate : BOOL;
+    Anchor : BOOL;
+    AnchorPosition : REAL := 40.0;
+    AnchorOpeningFlank : BOOL := TRUE;
+    OpenTime : REAL := 40.0;
+    CloseTime : REAL := 45.0;
+
+    CompBacklash : BOOL := TRUE;
+    BacklashTicks : INT := 6;
+    CoastTicks : INT := 2;
+    CompSettle : BOOL := TRUE;
+    SettleTicks : INT := 4;
+
+    PositionTol : REAL := 0.5;
+    PulseSec : REAL := 0.3;
+    PauseTicks : INT := 3;
+    ReverseTicks : INT := 8;
+    StartTicks : INT := 10;
+    LimitOpen : BOOL;
+    LimitClose : BOOL;
+END_VAR
+VAR_OUTPUT
+    UP : BOOL;    (* Открыть *)
+    Down : BOOL;  (* Закрыть *)
+END_VAR
+VAR
+    Adjust : FB_ValveAdjust;
+    Control : FB_PositionPID;
+    Drive : FB_ValvePulse;
+END_VAR
+(* @END_DECLARATION := '0' *)
+
+(* UP и Down на входе расчёта описывают истекшие 100 мс. *)
+Adjust(More := UP, Less := Down, SensorPosition := SensorPosition,
+       UseSensor := UseSensor, SensorFault := SensorFault, Armed := Drive.Armed,
+       ClearEstimate := ClearEstimate, Anchor := Anchor, AnchorPosition := AnchorPosition,
+       AnchorOpeningFlank := AnchorOpeningFlank, OpenTime := OpenTime, CloseTime := CloseTime,
+       CompBacklash := CompBacklash, BacklashTicks := BacklashTicks, CoastTicks := CoastTicks,
+       CompSettle := CompSettle, SettleTicks := SettleTicks);
+
+Control(Healthy := Healthy, Armed := Drive.Armed, AutoMode := AutoMode, SP := SP, PV := PV,
+        Position := Adjust.Position, ManualOut := ManualOut, Reverse := Reverse,
+        Kp := Kp, Ti := Ti, Td := Td, Tf := Tf, DeadBand := DeadBand);
+
+Drive(Healthy := Healthy, Arm := Arm, PidFault := Control.Fault,
+      PositionValid := Adjust.PositionValid, TuneFault := Adjust.TuneFault,
+      CV := Control.CV, Position := Adjust.Position, PositionTol := PositionTol,
+      LimitOpen := LimitOpen, LimitClose := LimitClose, PulseSec := PulseSec,
+      PauseTicks := PauseTicks, ReverseTicks := ReverseTicks, StartTicks := StartTicks,
+      CoastTicks := CoastTicks, Settling := Adjust.Settling);
+
+UP := Drive.More;
+Down := Drive.Less;
+
+END_FUNCTION_BLOCK
+
+
+(* @NESTEDCOMMENTS := 'Yes' *)
+(* @PATH := '' *)
+(* @OBJECTFLAGS := '0, 8' *)
+(* @SYMFILEFLAGS := '2048' *)
 PROGRAM PLC_PRG
 VAR
     valve : FB_ValveMotion;
     vessel : FB_LevelModel;
     inputs : FB_LevelInput;
-    adjust : FB_ValveAdjust;
-    control : FB_LevelControl;
-    drive : FB_ValvePulse;
+    regulator : FB_ValveReg;
 
     (* Оператор и виртуальные разрешения *)
     SPRequest : REAL := 0.0;  (* мм *)
@@ -767,6 +845,7 @@ VAR
     Ti : REAL := 30.0;  (* с *)
     Td : REAL := 0.0;
     Tf : REAL := 0.2;
+    DeadBand : REAL := 5.0;  (* мм *)
 
     (* Команды и оценка движения привода *)
     PulseSec : REAL := 0.3;
@@ -808,20 +887,14 @@ VAR
     SP : REAL;
     PV : REAL;
     Healthy : BOOL;
-    Position : REAL;
-    PositionEstimated : BOOL;
-    Settling : BOOL;
-    CVout : REAL;
-    Error : REAL;
-    InDeadBand : BOOL;
-    More : BOOL;
-    Less : BOOL;
+    UP : BOOL;
+    Down : BOOL;
 END_VAR
 (* @END_DECLARATION := '0' *)
 (* Задвижка. Команды за предыдущие 100 мс *)
 valve(
-    More := More,
-    Less := Less,
+    More := UP,
+    Less := Down,
     SetReference := InitModel,
     RefPosition := InitialOpening,
     RefOpeningFlank := TRUE,
@@ -867,14 +940,23 @@ SP := inputs.SP;
 PV := inputs.PV;
 Healthy := inputs.Healthy;
 
-(* Настройка привода. Люфт, выбег и выдержка отклика *)
-adjust(
-    More := More,
-    Less := Less,
+(* Регулятор уровня. UP — открыть, Down — закрыть *)
+regulator(
+    Healthy := Healthy,
+    Arm := Arm,
+    AutoMode := AutoMode,
+    SP := SP,
+    PV := PV,
+    Kp := Kp,
+    Ti := Ti,
+    Td := Td,
+    Tf := Tf,
+    DeadBand := DeadBand,
+    Reverse := Reverse,
+    ManualOut := ManualOut,
     SensorPosition := ValvePosition,
     UseSensor := UseSensor,
     SensorFault := SensorFault,
-    Armed := drive.Armed,
     ClearEstimate := InitModel,
     Anchor := Anchor,
     AnchorPosition := AnchorPosition,
@@ -885,52 +967,17 @@ adjust(
     BacklashTicks := BacklashTicks,
     CoastTicks := CoastTicks,
     CompSettle := CompSettle,
-    SettleTicks := SettleTicks
-);
-Position := adjust.Position;
-PositionEstimated := adjust.PositionEstimated;
-Settling := adjust.Settling;
-
-(* ПИД. Уровень в мм, команда открытия в процентах *)
-control(
-    Healthy := Healthy,
-    Armed := drive.Armed,
-    AutoMode := AutoMode,
-    SP := SP,
-    PV := PV,
-    Position := Position,
-    ManualOut := ManualOut,
-    Reverse := Reverse,
-    Kp := Kp,
-    Ti := Ti,
-    Td := Td,
-    Tf := Tf
-);
-CVout := control.CV;
-Error := control.Error;
-InDeadBand := control.InDeadBand;
-
-(* Пускатели. Импульс и отдельные паузы *)
-drive(
-    Healthy := Healthy,
-    Arm := Arm,
-    PidFault := control.Fault,
-    PositionValid := adjust.PositionValid,
-    TuneFault := adjust.TuneFault,
-    CV := CVout,
-    Position := Position,
+    SettleTicks := SettleTicks,
     PositionTol := PositionTol,
-    LimitOpen := inputs.EndOpen,
-    LimitClose := inputs.EndClose,
     PulseSec := PulseSec,
     PauseTicks := PauseTicks,
     ReverseTicks := ReverseTicks,
     StartTicks := StartTicks,
-    CoastTicks := CoastTicks,
-    Settling := Settling
+    LimitOpen := inputs.EndOpen,
+    LimitClose := inputs.EndClose
 );
-More := drive.More;
-Less := drive.Less;
+UP := regulator.UP;
+Down := regulator.Down;
 
 
 END_PROGRAM

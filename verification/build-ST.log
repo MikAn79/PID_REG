@@ -56,3 +56,66 @@ Exporting 'Workspace' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-
 Export finished
 >>CoDeSys: The project has changed. Save it before closing? (Type: 'YESNOCANCEL', Return: 'Yes')
 Z:\mnt\data\CODEX_PROJEKT\REG_UR\.local\rebuild-ST.cmd: 0 Error(s), 0 Warning(s).
+>>Dialog: PRINTPROGRESS (Type: 'OK', Return: 'Ok')
+>>Dialog: PRINTPROGRESS (Type: 'OK', Return: 'Ok')
+Declarations of the global constants
+Declarations of the global library constants
+Declarations of the global constants
+Declarations of the global library constants
+Interface of POU 'FB_LEVELINPUT'
+Interface of POU 'FB_LEVELMODEL'
+Interface of POU 'FB_PID'
+Interface of POU 'FB_POSITIONPID'
+Interface of POU 'FB_VALVEMOTION'
+Interface of POU 'FB_VALVEADJUST'
+Interface of POU 'FB_VALVEPULSE'
+Interface of POU 'FB_VALVEREG'
+Interface of POU 'PLC_PRG'
+Declarations of the global variables
+Data allocation
+Check task configuration
+Implementation of POU 'FB_LevelInput'
+Initialisation code for POU 'FB_LevelInput'
+Implementation of POU 'FB_LevelModel'
+Initialisation code for POU 'FB_LevelModel'
+Implementation of POU 'FB_PID'
+Initialisation code for POU 'FB_PID'
+Implementation of POU 'FB_PositionPID'
+Initialisation code for POU 'FB_PositionPID'
+Implementation of POU 'FB_ValveAdjust'
+Initialisation code for POU 'FB_ValveAdjust'
+Implementation of POU 'FB_ValveMotion'
+Initialisation code for POU 'FB_ValveMotion'
+Implementation of POU 'FB_ValvePulse'
+Initialisation code for POU 'FB_ValvePulse'
+Implementation of POU 'FB_ValveReg'
+Initialisation code for POU 'FB_ValveReg'
+Implementation of POU 'PLC_PRG'
+Implementation of the task configuration
+Check of the parameter configuration
+Hardware-Configuration
+POU indices:62 (0%)
+Size of used data: 2080 of 131072 bytes (1.59%)
+Size of used retain data: 0 of 16384 bytes (0.00%)
+0 Error(s), 0 Warning(s).
+>>File save as: The file 'Z:\mnt\data\CODEX_PROJEKT\REG_UR\.local\review-ST.exp' already exists. Replace? (Type: 'YESNO', Return: 'Yes')
+Exporting 'FB_LevelInput' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'FB_LevelModel' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'FB_PID' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'FB_PositionPID' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'FB_ValveAdjust' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'FB_ValveMotion' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'FB_ValvePulse' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'FB_ValveReg' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'PLC_PRG' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'Global_Variables' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'Variable_Configuration' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'Alarm configuration' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'Library Manager' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'Parameter Manager' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'PLC Configuration' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'Task configuration' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Exporting 'Workspace' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-ST.EXP'
+Export finished
+>>CoDeSys: The project has changed. Save it before closing? (Type: 'YESNOCANCEL', Return: 'Yes')
+Z:\mnt\data\CODEX_PROJEKT\REG_UR\.local\rebuild-ST.cmd: 0 Error(s), 0 Warning(s).

@@ -3,9 +3,7 @@ VAR
     valve : FB_ValveMotion;
     vessel : FB_LevelModel;
     inputs : FB_LevelInput;
-    adjust : FB_ValveAdjust;
-    control : FB_LevelControl;
-    drive : FB_ValvePulse;
+    regulator : FB_ValveReg;
 
     (* Оператор и виртуальные разрешения *)
     SPRequest : REAL := 0.0;  (* мм *)
@@ -27,6 +25,7 @@ VAR
     Ti : REAL := 30.0;  (* с *)
     Td : REAL := 0.0;
     Tf : REAL := 0.2;
+    DeadBand : REAL := 5.0;  (* мм *)
 
     (* Команды и оценка движения привода *)
     PulseSec : REAL := 0.3;
@@ -68,20 +67,14 @@ VAR
     SP : REAL;
     PV : REAL;
     Healthy : BOOL;
-    Position : REAL;
-    PositionEstimated : BOOL;
-    Settling : BOOL;
-    CVout : REAL;
-    Error : REAL;
-    InDeadBand : BOOL;
-    More : BOOL;
-    Less : BOOL;
+    UP : BOOL;
+    Down : BOOL;
 END_VAR
 
 (* Задвижка. Команды за предыдущие 100 мс *)
 valve(
-    More := More,
-    Less := Less,
+    More := UP,
+    Less := Down,
     SetReference := InitModel,
     RefPosition := InitialOpening,
     RefOpeningFlank := TRUE,
@@ -127,14 +120,23 @@ SP := inputs.SP;
 PV := inputs.PV;
 Healthy := inputs.Healthy;
 
-(* Настройка привода. Люфт, выбег и выдержка отклика *)
-adjust(
-    More := More,
-    Less := Less,
+(* Регулятор уровня. UP — открыть, Down — закрыть *)
+regulator(
+    Healthy := Healthy,
+    Arm := Arm,
+    AutoMode := AutoMode,
+    SP := SP,
+    PV := PV,
+    Kp := Kp,
+    Ti := Ti,
+    Td := Td,
+    Tf := Tf,
+    DeadBand := DeadBand,
+    Reverse := Reverse,
+    ManualOut := ManualOut,
     SensorPosition := ValvePosition,
     UseSensor := UseSensor,
     SensorFault := SensorFault,
-    Armed := drive.Armed,
     ClearEstimate := InitModel,
     Anchor := Anchor,
     AnchorPosition := AnchorPosition,
@@ -145,52 +147,17 @@ adjust(
     BacklashTicks := BacklashTicks,
     CoastTicks := CoastTicks,
     CompSettle := CompSettle,
-    SettleTicks := SettleTicks
-);
-Position := adjust.Position;
-PositionEstimated := adjust.PositionEstimated;
-Settling := adjust.Settling;
-
-(* ПИД. Уровень в мм, команда открытия в процентах *)
-control(
-    Healthy := Healthy,
-    Armed := drive.Armed,
-    AutoMode := AutoMode,
-    SP := SP,
-    PV := PV,
-    Position := Position,
-    ManualOut := ManualOut,
-    Reverse := Reverse,
-    Kp := Kp,
-    Ti := Ti,
-    Td := Td,
-    Tf := Tf
-);
-CVout := control.CV;
-Error := control.Error;
-InDeadBand := control.InDeadBand;
-
-(* Пускатели. Импульс и отдельные паузы *)
-drive(
-    Healthy := Healthy,
-    Arm := Arm,
-    PidFault := control.Fault,
-    PositionValid := adjust.PositionValid,
-    TuneFault := adjust.TuneFault,
-    CV := CVout,
-    Position := Position,
+    SettleTicks := SettleTicks,
     PositionTol := PositionTol,
-    LimitOpen := inputs.EndOpen,
-    LimitClose := inputs.EndClose,
     PulseSec := PulseSec,
     PauseTicks := PauseTicks,
     ReverseTicks := ReverseTicks,
     StartTicks := StartTicks,
-    CoastTicks := CoastTicks,
-    Settling := Settling
+    LimitOpen := inputs.EndOpen,
+    LimitClose := inputs.EndClose
 );
-More := drive.More;
-Less := drive.Less;
+UP := regulator.UP;
+Down := regulator.Down;
 
 
 END_PROGRAM

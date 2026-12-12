@@ -9,6 +9,13 @@ VAR_OUTPUT
     EstOnAfter : ARRAY [0..5] OF REAL;
     EstOffAfter : ARRAY [0..5] OF REAL;
     FlowAfter : ARRAY [0..5] OF REAL;
+    HeldCV : REAL;
+    HeldI : REAL;
+    BandError : REAL;
+    BandErrorPID : REAL;
+    BandCV : REAL;
+    BandI : REAL;
+    BandDChanged : BOOL;
 END_VAR
 VAR
     Tick : INT;
@@ -34,7 +41,9 @@ VAR
     MovingOpen : BOOL;
     MovingClose : BOOL;
     InputCheck : FB_LevelInput;
-    Level : FB_LevelControl;
+    Band : FB_PID;
+    PreviousD : REAL;
+    Level : FB_PositionPID;
     RequestedSP : REAL;
     MeasuredPV : REAL;
     ExpectBand : BOOL;
@@ -184,7 +193,7 @@ ELSIF CaseNo = 6 THEN
         CaseNo := CaseNo + 1;
         Tick := 0;
     END_IF;
-ELSE
+ELSIF CaseNo = 7 THEN
     RequestedSP := 0.0;
     ExpectSP := 0.0;
     ExpectReject := FALSE;
@@ -214,7 +223,41 @@ ELSE
     IF Tick > 1 THEN
         C := C AND (Level.InDeadBand = ExpectBand);
     END_IF;
-    Done := Tick = 15;
+    IF Tick = 15 THEN
+        Tick := 0;
+        CaseNo := CaseNo + 1;
+    END_IF;
+ELSE
+    CASE Tick OF
+        1: MeasuredPV := -6.0;
+        2: MeasuredPV := -7.0;
+        3: MeasuredPV := -8.0;
+        4: MeasuredPV := -5.0;
+        5: MeasuredPV := 3.0;
+        6: MeasuredPV := 6.0;
+    END_CASE;
+    Band(Enable := TRUE, AutoMode := Tick > 1, SP := 0.0, PV := MeasuredPV, Kp := 0.8,
+         Ti := 30.0, Td := 0.5, Tf := 0.2, CycleTime := 0.1, DeadBand := 5.0,
+         OutMin := 0.0, OutMax := 100.0, ManualOut := 40.0);
+    IF Tick = 3 THEN
+        HeldCV := Band.CV;
+        HeldI := Band.I;
+        PreviousD := Band.D;
+    ELSIF (Tick = 4) OR (Tick = 5) THEN
+        C := Band.InDeadBand AND (Band.CV = HeldCV) AND (Band.I = HeldI)
+             AND (Band.ErrorPID = 0.0) AND (Band.P = 0.0) AND (Band.D <> PreviousD);
+        PreviousD := Band.D;
+        IF Tick = 5 THEN
+            BandError := Band.Error;
+            BandErrorPID := Band.ErrorPID;
+            BandCV := Band.CV;
+            BandI := Band.I;
+            BandDChanged := Band.D <> 0.0;
+        END_IF;
+    ELSIF Tick = 6 THEN
+        C := NOT Band.InDeadBand AND (Band.ErrorPID = -1.0) AND (Band.CV <> HeldCV);
+        Done := TRUE;
+    END_IF;
 END_IF;
 Checks := Checks + 1;
 IF NOT C THEN

@@ -13,7 +13,7 @@ END_DECL = "(* @END_DECLARATION := '0' *)"
 # Порядок входов и выходов проверяется по декларациям каждого блока.
 NETWORKS = [
     ("Задвижка. Команды за предыдущие 100 мс", "FB_ValveMotion", "valve", """
-        More=More Less=Less SetReference=InitModel RefPosition=InitialOpening
+        More=UP Less=Down SetReference=InitModel RefPosition=InitialOpening
         RefOpeningFlank=TRUE OpenTime=ModelOpenTime CloseTime=ModelCloseTime
         BacklashTicks=ModelBacklashTicks CoastTicks=ModelCoastTicks
         """, "Position=ValvePosition"),
@@ -27,23 +27,16 @@ NETWORKS = [
         Permit=Permit LevelFault=LevelFault DriveFault=DriveFault Reset=Reset
         InitModel=InitModel LimitOpen=LimitOpen LimitClose=LimitClose
         """, "SP=SP PV=PV Healthy=Healthy"),
-    ("Настройка привода. Люфт, выбег и выдержка отклика", "FB_ValveAdjust", "adjust", """
-        More=More Less=Less SensorPosition=ValvePosition UseSensor=UseSensor SensorFault=SensorFault Armed=drive.Armed
-        ClearEstimate=InitModel Anchor=Anchor AnchorPosition=AnchorPosition
-        AnchorOpeningFlank=AnchorOpeningFlank OpenTime=OpenTime CloseTime=CloseTime
-        CompBacklash=CompBacklash BacklashTicks=BacklashTicks CoastTicks=CoastTicks
-        CompSettle=CompSettle SettleTicks=SettleTicks
-        """, "Position=Position PositionEstimated=PositionEstimated Settling=Settling"),
-    ("ПИД. Уровень в мм, команда открытия в процентах", "FB_LevelControl", "control", """
-        Healthy=Healthy Armed=drive.Armed AutoMode=AutoMode SP=SP PV=PV Position=Position
-        ManualOut=ManualOut Reverse=Reverse Kp=Kp Ti=Ti Td=Td Tf=Tf
-        """, "CV=CVout Error=Error InDeadBand=InDeadBand"),
-    ("Пускатели. Импульс и отдельные паузы", "FB_ValvePulse", "drive", """
-        Healthy=Healthy Arm=Arm PidFault=control.Fault PositionValid=adjust.PositionValid
-        TuneFault=adjust.TuneFault CV=CVout Position=Position PositionTol=PositionTol
-        LimitOpen=inputs.EndOpen LimitClose=inputs.EndClose PulseSec=PulseSec
-        PauseTicks=PauseTicks ReverseTicks=ReverseTicks StartTicks=StartTicks CoastTicks=CoastTicks Settling=Settling
-        """, "More=More Less=Less"),
+    ("Регулятор уровня. UP — открыть, Down — закрыть", "FB_ValveReg", "regulator", """
+        Healthy=Healthy Arm=Arm AutoMode=AutoMode SP=SP PV=PV Kp=Kp Ti=Ti Td=Td Tf=Tf
+        DeadBand=DeadBand Reverse=Reverse ManualOut=ManualOut SensorPosition=ValvePosition
+        UseSensor=UseSensor SensorFault=SensorFault ClearEstimate=InitModel
+        Anchor=Anchor AnchorPosition=AnchorPosition AnchorOpeningFlank=AnchorOpeningFlank
+        OpenTime=OpenTime CloseTime=CloseTime CompBacklash=CompBacklash
+        BacklashTicks=BacklashTicks CoastTicks=CoastTicks CompSettle=CompSettle SettleTicks=SettleTicks
+        PositionTol=PositionTol PulseSec=PulseSec PauseTicks=PauseTicks ReverseTicks=ReverseTicks
+        StartTicks=StartTicks LimitOpen=inputs.EndOpen LimitClose=inputs.EndClose
+        """, "UP=UP Down=Down"),
 ]
 
 SETTINGS = """    (* Оператор и виртуальные разрешения *)
@@ -66,6 +59,7 @@ SETTINGS = """    (* Оператор и виртуальные разрешен
     Ti : REAL := 30.0;  (* с *)
     Td : REAL := 0.0;
     Tf : REAL := 0.2;
+    DeadBand : REAL := 5.0;  (* мм *)
 
     (* Команды и оценка движения привода *)
     PulseSec : REAL := 0.3;
@@ -171,14 +165,18 @@ def generate():
                      f"{objects}\n\n{HEADER}{declarations}{END_DECL}\n{program}{terminator}")
 
     for name, signals in {
-        "REG_UR_Level": """Arm drive.Armed AutoMode SPRequest SP inputs.SPRejected PV Error InDeadBand CVout
-            ManualOut Position ValvePosition ValveFlow NetFlow Disturb More Less""",
-        "REG_UR_Drive": """Arm drive.Armed Enable Permit Reset LevelFault DriveFault SensorFault
-            Healthy inputs.EndOpen inputs.EndClose More Less Position ValvePosition PositionEstimated
-            PulseSec drive.PulseTicks drive.PulseActualSec drive.PulseRejected drive.PulseLeft drive.ConfigFault
-            PauseTicks ReverseTicks StartTicks PositionTol drive.PulsesInDirection CompBacklash
-            BacklashTicks CoastTicks CompSettle SettleTicks adjust.SettleLeft adjust.TakeupLeft adjust.PulsesToMotion
-            UseSensor AnchorPosition AnchorOpeningFlank Anchor adjust.PositionValid adjust.TuneFault""",
+        "REG_UR_Level": """Arm regulator.Drive.Armed AutoMode SPRequest SP inputs.SPRejected PV
+            regulator.Control.Error regulator.Control.InDeadBand regulator.Control.Pid.ErrorPID
+            regulator.Control.Pid.I regulator.Control.CV ManualOut regulator.Adjust.Position ValvePosition
+            ValveFlow NetFlow Disturb UP Down""",
+        "REG_UR_Drive": """Arm regulator.Drive.Armed Enable Permit Reset LevelFault DriveFault SensorFault
+            Healthy inputs.EndOpen inputs.EndClose UP Down regulator.Adjust.Position ValvePosition
+            regulator.Adjust.PositionEstimated PulseSec regulator.Drive.PulseTicks regulator.Drive.PulseActualSec
+            regulator.Drive.PulseRejected regulator.Drive.PulseLeft regulator.Drive.ConfigFault
+            PauseTicks ReverseTicks StartTicks PositionTol regulator.Drive.PulsesInDirection CompBacklash
+            BacklashTicks CoastTicks CompSettle SettleTicks regulator.Adjust.SettleLeft regulator.Adjust.TakeupLeft
+            regulator.Adjust.PulsesToMotion UseSensor AnchorPosition AnchorOpeningFlank Anchor
+            regulator.Adjust.PositionValid regulator.Adjust.TuneFault""",
     }.items():
         native_write(ROOT / f"codesys/{name}.wtc", "".join(f"PLC_PRG.{v}\n" for v in signals.split()))
 
