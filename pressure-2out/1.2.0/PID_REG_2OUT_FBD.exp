@@ -580,6 +580,7 @@ VAR_INPUT
     StartTicks : INT := 10;
     CoastTicks : INT;           (* минимальная пауза с учётом заданного выбега *)
     Settling : BOOL;
+    InhibitMotion : BOOL;       (* пауза без снятия разрешения *)
 END_VAR
 VAR_OUTPUT
     More : BOOL;
@@ -652,10 +653,12 @@ IF StartLeft > 0 THEN
 END_IF;
 
 Demand := 0;
-IF (CV - Position > PositionTol) AND NOT LimitOpen THEN
-    Demand := 1;
-ELSIF (Position - CV > PositionTol) AND NOT LimitClose THEN
-    Demand := -1;
+IF NOT InhibitMotion THEN
+    IF (CV - Position > PositionTol) AND NOT LimitOpen THEN
+        Demand := 1;
+    ELSIF (Position - CV > PositionTol) AND NOT LimitClose THEN
+        Demand := -1;
+    END_IF;
 END_IF;
 
 IF Active <> 0 THEN
@@ -767,7 +770,8 @@ Drive(Healthy := Healthy, Arm := Arm, PidFault := Control.Fault,
       CV := Control.CV, Position := Adjust.Position, PositionTol := PositionTol,
       LimitOpen := LimitOpen, LimitClose := LimitClose, PulseSec := PulseSec,
       PauseTicks := PauseTicks, ReverseTicks := ReverseTicks, StartTicks := StartTicks,
-      CoastTicks := CoastTicks, Settling := Adjust.Settling);
+      CoastTicks := CoastTicks, Settling := Adjust.Settling,
+      InhibitMotion := AutoMode AND Control.InDeadBand);
 
 UP := Drive.More;
 Down := Drive.Less;

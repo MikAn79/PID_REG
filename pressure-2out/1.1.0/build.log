@@ -40,6 +40,7 @@ POU indices:62 (0%)
 Size of used data: 809 of 131072 bytes (0.62%)
 Size of used retain data: 0 of 16384 bytes (0.00%)
 0 Error(s), 0 Warning(s).
+>>File save as: The file 'Z:\mnt\data\CODEX_PROJEKT\REG_UR\.local\review-PID11.exp' already exists. Replace? (Type: 'YESNO', Return: 'Yes')
 Exporting 'FB_PID' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-PID11.EXP'
 Exporting 'FB_PositionPID' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-PID11.EXP'
 Exporting 'FB_PressurePermit' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-PID11.EXP'
@@ -59,4 +60,4 @@ Exporting 'Task configuration' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCA
 Exporting 'Workspace' into file 'Z:\MNT\DATA\CODEX_PROJEKT\REG_UR\.LOCAL\REVIEW-PID11.EXP'
 Export finished
 >>CoDeSys: The project has changed. Save it before closing? (Type: 'YESNOCANCEL', Return: 'Yes')
-Z:\mnt\data\CODEX_PROJEKT\REG_UR\.local\rebuild-PID11.cmd: 0 Error(s), 0 Warning(s).
+Z:\mnt\data\CODEX_PROJEKT\REG_UR\.local\rebuild-hold-PID11.cmd: 0 Error(s), 0 Warning(s).

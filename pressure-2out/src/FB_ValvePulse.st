@@ -16,6 +16,7 @@ VAR_INPUT
     StartTicks : INT := 10;
     CoastTicks : INT;           (* минимальная пауза с учётом заданного выбега *)
     Settling : BOOL;
+    InhibitMotion : BOOL;       (* пауза без снятия разрешения *)
 END_VAR
 VAR_OUTPUT
     More : BOOL;
@@ -87,10 +88,12 @@ IF StartLeft > 0 THEN
 END_IF;
 
 Demand := 0;
-IF (CV - Position > PositionTol) AND NOT LimitOpen THEN
-    Demand := 1;
-ELSIF (Position - CV > PositionTol) AND NOT LimitClose THEN
-    Demand := -1;
+IF NOT InhibitMotion THEN
+    IF (CV - Position > PositionTol) AND NOT LimitOpen THEN
+        Demand := 1;
+    ELSIF (Position - CV > PositionTol) AND NOT LimitClose THEN
+        Demand := -1;
+    END_IF;
 END_IF;
 
 IF Active <> 0 THEN

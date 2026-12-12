@@ -64,7 +64,8 @@ Drive(Healthy := Healthy, Arm := Arm, PidFault := Control.Fault,
       CV := Control.CV, Position := Adjust.Position, PositionTol := PositionTol,
       LimitOpen := LimitOpen, LimitClose := LimitClose, PulseSec := PulseSec,
       PauseTicks := PauseTicks, ReverseTicks := ReverseTicks, StartTicks := StartTicks,
-      CoastTicks := CoastTicks, Settling := Adjust.Settling);
+      CoastTicks := CoastTicks, Settling := Adjust.Settling,
+      InhibitMotion := AutoMode AND Control.InDeadBand);
 
 UP := Drive.More;
 Down := Drive.Less;
